@@ -7,8 +7,8 @@ SELECT t_ok((SELECT count(*) FROM ref.stent_devices WHERE platform_name IN ('XIE
              AND device_type = 'DES' AND status = 'active') = 9, 'the nine requested stents are in the catalogue');
 SELECT t_ok(NOT EXISTS (SELECT 1 FROM ref.stent_devices WHERE drug IS NULL OR polymer_type IS NULL
              OR strut_thickness_min_um IS NULL), 'every seeded stent has its drug, polymer kind and strut thickness');
-SELECT t_ok(NOT EXISTS (SELECT 1 FROM ref.stent_devices WHERE review_status <> 'pending_clinical_review'),
-  'every seeded stent waits for clinical review');
+SELECT t_ok(NOT EXISTS (SELECT 1 FROM ref.stent_devices WHERE review_status NOT IN ('pending_clinical_review','verified')),
+  'every seeded stent has a review status (pending until 0011, verified after)');
 SELECT t_fails($$INSERT INTO ref.stent_devices (manufacturer, platform_name, device_type) VALUES ('X','Y','DES')$$,
   'a DES needs its drug', '23514');
 

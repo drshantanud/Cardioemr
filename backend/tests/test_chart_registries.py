@@ -103,7 +103,7 @@ def test_gdmt_live_and_stored(client, as_user):
     assert r.status_code == 200, r.json()
     g = r.json()
     p = {x["pillar"]: x for x in g["pillars"]}
-    assert g["hf_phenotype"] == "HFrEF" and g["stored"] is False and g["rule_set_status"] == "draft"
+    assert g["hf_phenotype"] == "HFrEF" and g["stored"] is False and g["rule_set_status"] == "active"
     assert p["RASI"]["drug_code"] == "SACUBITRIL_VALSARTAN" and p["RASI"]["pct_of_target"] == 25
     assert p["BB"]["dose_status"] == "below_target_uptitrating" and p["BB"]["last_titration_date"] == "2026-11-05"
     assert p["MRA"]["dose_status"] == "not_prescribed" and p["SGLT2I"]["dose_status"] == "at_target"
@@ -292,7 +292,7 @@ def test_stent_catalogue(client, as_user, idem, db_admin):
     assert names[:3] == ["XIENCE Skypoint", "Onyx Frontier", "Ultimaster Nagomi"] and len(items) >= 9
     orsiro = next(d for d in items if d["platform_name"] == "Orsiro")
     assert orsiro["manufacturer"] == "Biotronik" and orsiro["drug"] == "sirolimus"
-    assert orsiro["display_name"] == "Orsiro (Biotronik)" and orsiro["review_status"] == "pending_clinical_review"
+    assert orsiro["display_name"] == "Orsiro (Biotronik)" and orsiro["review_status"] == "verified"
 
     lesion = {**PCI["lesions"][0], "stents": [
         {"sequence_number": 1, "stent_device_id": orsiro["stent_device_id"], "diameter_mm": 3.0, "length_mm": 30},

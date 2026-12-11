@@ -184,5 +184,5 @@ SELECT t_ok(NOT EXISTS (
     AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conname = e.source_name)
     AND NOT EXISTS (SELECT 1 FROM pg_class i WHERE i.relkind = 'i' AND i.relname = e.source_name)),
   'every mapped constraint or index still exists');
-SELECT t_ok((SELECT bool_and(status = 'draft') FROM registry.endpoint_definitions),
-  'every endpoint definition is still draft, waiting for clinical sign-off');
+SELECT t_ok((SELECT bool_and(status IN ('draft','active')) FROM registry.endpoint_definitions),
+  'no endpoint definition is retired (draft until clinical sign-off, active from 0011)');

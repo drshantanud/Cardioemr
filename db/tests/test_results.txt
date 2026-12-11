@@ -134,7 +134,7 @@ PASS  centre A chain: only the row test 0001 tampered with fails; every later ro
 --- 17. Migration 0004: LAI targets verified
 PASS  LAI 2020 rule set active and approved
 PASS  LAI targets unchanged: six risk categories
-PASS  other rule sets remain draft until verified
+PASS  other rule sets are draft until verified, and active only with an approval date (0011)
 --- 18. Migration 0006: unit conversion on entry
 PASS  LDL-C 2.6 mmol/L stored as 100.54 mg/dL
 PASS  value and unit as typed are kept
@@ -183,7 +183,7 @@ PASS  only the requester's own access runs an export [cemr:EXPORT_ROLE: exports 
 PASS  completed export needs file, hash, row count and expiry [cemr:EXPORT_STATE: a completed export needs its file, hash, row count and expiry]
 PASS  every HINT tag raised by a function (0006 included) is in ref.api_error_map
 PASS  every mapped constraint or index still exists
-PASS  every endpoint definition is still draft, waiting for clinical sign-off
+PASS  no endpoint definition is retired (draft until clinical sign-off, active from 0011)
 --- 19. Migration 0007: web app support
 PASS  memberships: Dr A is a clinician at PUN1 only
 PASS  memberships: unknown subject returns nothing
@@ -207,7 +207,7 @@ PASS  assistants cannot list protocols [42501: permission denied for function ce
 --- 22. Migration 0010: stent catalogue
 PASS  the nine requested stents are in the catalogue
 PASS  every seeded stent has its drug, polymer kind and strut thickness
-PASS  every seeded stent waits for clinical review
+PASS  every seeded stent has a review status (pending until 0011, verified after)
 PASS  a DES needs its drug [23514: new row for relation "stent_devices" violates check constraint "stent_devices_des_drug"]
 PASS  a clinician reads the catalogue
 PASS  stents are recorded from the catalogue and as typed text
@@ -216,4 +216,12 @@ PASS  a stent that names a retired device can still be edited
 PASS  a retired device cannot go on a new stent [23514: this stent is retired from the catalogue; pick another or type the make and model]
 PASS  an unknown device is refused [23503: insert or update on table "pci_stents" violates foreign key constraint "pci_stents_stent_device_id_fkey"]
 PASS  stent errors are mapped
-Total: 194 passed, 0 failed (migrations 0001-0010, 2026-11-24)
+--- 23. Migration 0011: clinical sign-off of the draft items
+PASS  ESC HF, ACC/AHA and ESC/EAS rule sets active with an approval date
+PASS  no rule set left in draft
+PASS  rule set values unchanged: 18 target doses, 17 statin bands, 5 LDL-C goals
+PASS  all 18 endpoint definitions active
+PASS  the nine catalogue stents are verified
+PASS  no stent review note still asks for a check
+PASS  the three registry protocols active with an approval date
+Total: 201 passed, 0 failed (migrations 0001-0011, 2026-12-11)
