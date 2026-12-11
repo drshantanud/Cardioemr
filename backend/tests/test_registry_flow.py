@@ -1,5 +1,7 @@
 """API acceptance tests: the registry flow from suggestion to locked visit,
 with the security and validation rules of the contract (doc section 6)."""
+from datetime import date
+
 import pytest
 
 from conftest import CARE_CONSENT, CENTRE_B, HF_CONSENT, PATIENT, SUGGESTION
@@ -138,7 +140,9 @@ def test_enrol_needs_research_consent_for_this_protocol(client, as_user):
     e = r.json()
     assert e["enrolment_status"] == "enrolled" and e["details"]["baseline_phenotype"] == "HFrEF"
     assert e["study_subject_code"] is None          # clinicians do not see the research code
-    assert e["schedule"][0]["visit_code"] == "BL" and e["schedule"][0]["status"] in ("due", "done")
+    bl = e["schedule"][0]                           # fixed index date, so due or overdue depends on today
+    open_status = "due" if date.today() <= date.fromisoformat(bl["window_closes"]) else "overdue"
+    assert bl["visit_code"] == "BL" and bl["status"] in (open_status, "done")
     state["etag"] = r.headers["etag"]
 
 
