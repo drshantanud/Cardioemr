@@ -93,6 +93,23 @@ test("cardiologist records a PCI with two stents and reports an MI", async ({ pa
   await expect(page.getByText("You reported this event, so another clinician or the PI adjudicates it.")).toBeVisible();
 });
 
+test("the CAD baseline fills the index PCI from the recorded procedure", async ({ page }) => {
+  await signInAs(page, "Dr A", patientUrl);
+  await page.getByRole("link", { name: /Coronary artery disease/ }).first().click();
+  await page.getByRole("button", { name: "Start visit" }).first().click();
+  await expect(page.getByText(/Values found in the chart are filled in/)).toBeVisible();
+  const pci = page.locator("section.card", { has: page.getByRole("heading", { name: "Index PCI" }) });
+  await expect(pci.locator("#var-pci_lesions_treated")).toHaveValue("1");
+  await expect(pci.locator("#var-pci_stents_count")).toHaveValue("2");
+  await expect(pci.locator("#var-pci_total_stent_length_mm")).toHaveValue("46");
+  await expect(pci.locator("#var-pci_min_stent_diameter_mm")).toHaveValue("2.75");
+  await expect(pci.locator("#var-pci_indication")).toHaveValue("chronic_coronary_syndrome");
+  await expect(pci.locator("#row-pci_final_timi3").getByText("calculated", { exact: true })).toBeVisible();
+  // the second stent was typed by name, so its device type is left for a person
+  await expect(pci.locator("#row-pci_device_types .badge")).toHaveCount(0);
+  await expect(page.getByText(/Not filled automatically yet.*Vessels treated/)).toHaveCount(0);
+});
+
 test("PI adjudicates the MI from the queue", async ({ page }) => {
   await signInAs(page, "PI A", "/adjudication");
   await expect(page.getByRole("heading", { name: "Adjudication" })).toBeVisible();
