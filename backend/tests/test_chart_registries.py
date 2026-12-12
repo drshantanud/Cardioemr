@@ -220,7 +220,11 @@ def test_lipid_panel_respects_an_answer_typed_on_the_form(client, as_user):
 
 def test_cad_baseline_antiplatelets(client, as_user, idem):
     a = enrol_and_open_baseline(client, as_user, idem, "CAD")
+    state["cad_assessment"] = a["assessment_id"]
     v = values(a["prefill"])
+    skipped = {s["variable_code"]: s["reason"] for s in a["prefill"]["skipped"]}
+    # no PCI on file yet, and the 30-day window is still open: nothing is guessed
+    assert skipped["index_pci_done"] == "no_source_in_window" and skipped["pci_lesions_treated"] == "no_source_in_window"
     assert v["on_dapt"]["value"] is True and v["p2y12_agent"]["value"] == "clopidogrel"
     assert v["on_aspirin"]["value"] is True and v["on_acei_arb_arni"]["value"] is True
 
@@ -282,6 +286,31 @@ def test_pci_replace(client, as_user):
     assert p["row_version"] > int(state["pci_etag"].strip('"'))
     assert p["lesions"][0]["stents"][1]["diameter_mm"] == 3.25 and p["lesions"][2]["vessel"] == "LCX"
     assert len({s["stent_id"] for s in p["lesions"][0]["stents"]}) == 2
+
+
+def test_cad_baseline_prefills_the_index_pci(client, as_user):
+    """After test_pci_replace: one final PCI on the index date with an LAD bifurcation (two typed stents,
+    32 mm x 3.0 and 12 mm x 3.25), RCA balloon only (TIMI 3) and LCX drug-coated balloon (no TIMI recorded)."""
+    aid = state["cad_assessment"]
+    r = client.post(f"{API}/assessments/{aid}/prefill", headers=as_user("rca"))
+    assert r.status_code == 200, r.json()
+    v = values(r.json())
+    skipped = {s["variable_code"]: s["reason"] for s in r.json()["skipped"]}
+    assert v["index_pci_done"]["value"] is True
+    assert v["index_pci_done"]["source_table"] == "clinical.pci_procedures"
+    assert v["index_pci_done"]["source_row_id"] == state["pci"]
+    assert v["pci_date"]["value"] == "2026-11-20" and v["pci_indication"]["value"] == "chronic_coronary_syndrome"
+    assert v["pci_urgency"]["value"] == "elective" and v["pci_access_site"]["value"] == "radial"
+    assert v["pci_imaging"]["value"] == "IVUS" and v["pci_physiology"]["value"] == "none"
+    assert v["pci_success"]["value"] is True and v["pci_complications"]["value"] == ["none"]
+    assert v["pci_vessels_treated"]["value"] == ["LAD", "LCX", "RCA"]
+    assert v["pci_lesions_treated"]["value"] == 3 and v["pci_stents_count"]["value"] == 2
+    assert v["pci_total_stent_length_mm"]["value"] == 44 and v["pci_min_stent_diameter_mm"]["value"] == 3.0
+    assert v["pci_bifurcation_treated"]["value"] is True and v["pci_cto_treated"]["value"] is False
+    assert all(x["verification_status"] == "unverified" for x in r.json()["filled"])
+    # typed stents have no known device type, and the LCX lesion has no final TIMI flow: left for a person
+    assert skipped["pci_device_types"] == "no_source_in_window"
+    assert skipped["pci_final_timi3"] == "no_source_in_window"
 
 
 def test_stent_catalogue(client, as_user, idem, db_admin):

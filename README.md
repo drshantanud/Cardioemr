@@ -56,6 +56,14 @@ variable's `derivation_key`. It never overwrites a stored value, records the sou
 value unverified. Rules not written yet (angiography, devices, adherence, target lesion and vessel
 revascularisation, and a few others) are reported as `not_automated_yet`.
 
+The CAD index PCI is the first final PCI dated from the index date to 30 days after it. Its date, indication,
+urgency, access, imaging, physiology, success and complications fill the "Index PCI" questions; the lesion and
+stent summary (vessels and lesions treated, stent count, total length, smallest diameter, device types,
+bifurcation, CTO, final TIMI 3) counts every final PCI in that window, so a staged procedure completes it. A
+lesion deferred by physiology is not counted as treated. Device types stay empty while any stent is typed by
+name, and final TIMI 3 stays empty while a treated lesion has no final flow recorded. "PCI for the index event"
+is answered no only once the 30 days have passed without a PCI.
+
 ### Consultations and prescribing (migration 0008)
 
 A consultation is a draft until a clinician signs it; nurses can help write the draft. Saving replaces the
