@@ -9,9 +9,8 @@ from psycopg_pool import ConnectionPool
 from .auth import TokenVerifier
 from .config import Settings, get_settings
 from .errors import ErrorMap, install_handlers
-from .routers import (assessments, consents, consultations, enrolment, events, exports, hf_lipid, me, medications, patients, pci,
+from .routers import (assessments, consents, consultations, enrolment, events, exports, hf_lipid, me, medications, patients, pci, prescriptions,
                       protocols, reports)
-
 
 def load_error_map(pool: ConnectionPool) -> ErrorMap:
     with pool.connection() as conn, conn.transaction():
@@ -19,7 +18,6 @@ def load_error_map(pool: ConnectionPool) -> ErrorMap:
         rows = conn.execute("SELECT source_kind, source_name, error_code, http_status, title "
                             "FROM ref.api_error_map").fetchall()
     return ErrorMap(rows)
-
 
 def create_app(settings: Settings | None = None, verifier: TokenVerifier | None = None) -> FastAPI:
     settings = settings or get_settings()
@@ -41,7 +39,7 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
                   openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs")
     app.state.settings = settings
     install_handlers(app)
-    for r in (me.router, patients.router, consents.router, consultations.router, medications.router, protocols.router, enrolment.router, assessments.router, hf_lipid.router, pci.router, events.router,
+    for r in (me.router, patients.router, consents.router, consultations.router, medications.router, prescriptions.router, protocols.router, enrolment.router, assessments.router, hf_lipid.router, pci.router, events.router,
               reports.router, exports.router):
         app.include_router(r, prefix="/api/v1")
     return app

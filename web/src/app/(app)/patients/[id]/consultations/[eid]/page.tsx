@@ -315,9 +315,15 @@ export default function ConsultationPage() {
             </div>
           )}
         </div>
+        {signed && enc.status !== "entered_in_error" && (
+          <div className="row consult-actions">
+            <Link className="btn btn-primary" href={`/patients/${id}/consultations/${enc.encounter_id}/prescription`}>Print prescription</Link>
+          </div>
+        )}
         {editable && (
           <div className="row consult-actions">
             <span className="small muted" aria-live="polite">{statusLine}</span>
+            <Link className="btn" href={`/patients/${id}/consultations/${enc.encounter_id}/prescription`}>Preview prescription</Link>
             <button type="button" className="btn" onClick={() => void save()} disabled={saving || !dirty}>Save draft</button>
             {can(role, "consult.sign") && !confirmSign && (
               <button type="button" className="btn btn-primary" onClick={() => setConfirmSign(true)}>Sign</button>

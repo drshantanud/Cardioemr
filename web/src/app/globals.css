@@ -380,3 +380,35 @@ table.gdmt .input { min-height: 30px; padding: 3px 6px; font-size: 0.85rem; }
   .stat-row { grid-template-columns: minmax(0, 1fr); }
   .var-options { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* printable prescription */
+.rx-toolbar { gap: 10px; margin-bottom: 12px; max-width: 210mm; margin-inline: auto; }
+.rx-page { position: relative; background: #fff; color: #111; max-width: 210mm; margin: 0 auto; padding: 14mm 14mm 18mm;
+  border: 1px solid var(--border); border-radius: 4px; font-size: 0.95rem; line-height: 1.45; overflow: hidden; }
+.rx-head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px solid #111; padding-bottom: 8px; }
+.rx-centre { font-size: 1.25rem; font-weight: 700; }
+.rx-doctor { text-align: right; }
+.rx-doctor-name { font-weight: 700; font-size: 1.05rem; }
+.rx-patient { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 8px 0;
+  border-bottom: 1px solid #999; }
+.rx-block { padding: 8px 0; }
+.rx-label { font-weight: 700; margin-right: 4px; }
+.rx-symbol { font-size: 1.8rem; font-weight: 700; line-height: 1; margin-bottom: 4px; }
+.rx-meds { margin: 0; padding-left: 1.4em; }
+.rx-meds li { padding: 4px 0; }
+.rx-med-name { font-weight: 700; }
+.rx-new { font-weight: 400; font-size: 0.8rem; border: 1px solid #555; border-radius: 3px; padding: 0 4px; margin-left: 6px; }
+.rx-stop { margin-top: 8px; }
+.rx-advice { margin: 2px 0 0; white-space: pre-wrap; }
+.rx-foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; }
+.rx-sign { text-align: center; min-width: 180px; }
+.rx-sign-line { border-top: 1px solid #111; margin-bottom: 4px; }
+.rx-watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 7rem; font-weight: 800; color: rgba(200, 0, 0, 0.12); transform: rotate(-30deg); pointer-events: none; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  .shell-header, .mobile-drawer, .no-print { display: none !important; }
+  body { background: #fff; }
+  main.page { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .rx-page { border: 0; padding: 0; max-width: none; }
+}

@@ -39,7 +39,7 @@ transaction per request, switches to the database role for the acting role, and 
 | Area | Endpoints |
 |---|---|
 | Session and patients | `GET /me` (centres and roles, no centre headers), `GET/POST /patients`, `GET/PATCH /patients/{id}`, `POST /patients/{id}/consents`, `POST /consents/{id}/withdraw` |
-| Consultations | `GET/POST /patients/{id}/encounters`, `GET/PUT /encounters/{id}` (draft), `POST /encounters/{id}/sign`, `POST /encounters/{id}/amendments`, `GET/POST /patients/{id}/vitals`, `GET/POST /patients/{id}/diagnoses`, `PATCH /diagnoses/{id}`, `POST /patients/{id}/allergies`, `PATCH /allergies/{id}`, `GET /concepts`, `GET /patients/{id}/clinical-summary` |
+| Consultations | `GET/POST /patients/{id}/encounters`, `GET/PUT /encounters/{id}` (draft), `POST /encounters/{id}/sign`, `POST /encounters/{id}/amendments`, `GET /encounters/{id}/prescription`, `GET/POST /patients/{id}/vitals`, `GET/POST /patients/{id}/diagnoses`, `PATCH /diagnoses/{id}`, `POST /patients/{id}/allergies`, `PATCH /allergies/{id}`, `GET /concepts`, `GET /patients/{id}/clinical-summary` |
 | Medicines | `GET /drugs`, `GET/POST /patients/{id}/medications`, `GET /medication-courses/{id}`, `POST /medication-courses/{id}/events`, `POST /medication-events/{id}/void` |
 | Protocols and dictionaries | `/registries`, `/protocols/{id}`, `/protocols/{id}/data-dictionary` |
 | Suggestions and enrolment | `/registry-suggestions`, `/enrolments` (screening, eligibility, enrol, status, schedule) |
@@ -69,6 +69,17 @@ voided, never deleted. Prescribing is refused when the drug is already active (`
 active allergy names the drug, its ingredient or one of its classes (`ALLERGY`); a beta-blocker class allergy
 also covers atenolol and propranolol. Migration 0008 adds 25 commonly co-prescribed drugs in classes of their
 own so they do not count towards the GDMT pillars; **the catalogue additions need clinical review.**
+
+### Printable prescription (migration 0013)
+
+A consultation prints as a prescription: the centre's letterhead (name, address, phone), the prescriber who signed
+it with qualifications and registration number (`iam.users.qualifications`, `professional_reg_no`), the patient,
+the consultation's diagnoses and vitals, active allergies, and every medicine in force at the end of that day with
+its dose, frequency in words, duration ("continue" when open-ended) and instructions. Medicine names are generic
+names in capitals with the dosage form, as Indian prescribing rules ask; medicines started or changed at the visit
+are marked, and medicines held or stopped at it are listed under "Stop taking". The patient-facing advice
+(lifestyle advice, education, referral) and review date are printed; the clinical plan is not. A draft can be
+previewed but prints marked DRAFT. Every print is logged in `audit.access_log` as `prescription_print`.
 
 ### Events and adjudication (migration 0006)
 

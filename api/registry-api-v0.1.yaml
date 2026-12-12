@@ -271,6 +271,29 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Encounter'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /encounters/{encounterId}/prescription:
+    parameters:
+      - {name: encounterId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/CentreId'}
+      - {$ref: '#/components/parameters/ActingRole'}
+    get:
+      tags: [Consultations]
+      operationId: getPrescription
+      summary: What the printed prescription of one consultation shows; logged as prescription_print
+      description: >-
+        Letterhead of the acting centre, the prescriber (who signed, else who writes the draft) with qualifications
+        and registration number, the patient, diagnoses and vitals of the consultation, active allergies, the medicines
+        in force at the end of the consultation day (dose, frequency, duration, instructions; changed_here marks what
+        this consultation started or changed), the medicines held or stopped at it, the patient-facing advice
+        (lifestyle advice, education, referral; not the clinical plan) and the review date. is_valid is false for a
+        draft, which the app prints marked DRAFT.
+      x-roles: [assistant, nurse, clinician, research_coordinator, principal_investigator]
+      responses:
+        '200':
+          description: Prescription
+          content: {application/json: {schema: {$ref: '#/components/schemas/Prescription'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
   /patients/{patientId}/vitals:
     parameters: [{$ref: '#/components/parameters/PatientId'}, {$ref: '#/components/parameters/CentreId'}, {$ref: '#/components/parameters/ActingRole'}]
     get:
@@ -1392,7 +1415,7 @@ paths:
       x-roles: [clinician, research_coordinator, principal_investigator, nurse]
       parameters:
         - {name: include_retired, in: query, schema: {type: boolean, default: false},
-           description: Also list retired devices, to label older records}
+           description: "Also list retired devices, to label older records"}
       responses:
         '200':
           description: Devices in picker order
@@ -2894,3 +2917,71 @@ components:
             missing_value_codes: {type: object}
             manifest: {type: [object, 'null'], description: 'What the file holds: tables and row counts, centres, de-identification rules'}
             row_version: {type: integer}
+    Prescription:
+      type: object
+      properties:
+        encounter_id: {type: string, format: uuid}
+        status: {type: string, enum: [draft, signed, amended]}
+        is_valid: {type: boolean, description: Signed or amended; a draft prints marked DRAFT}
+        date: {type: string, format: date}
+        signed_at: {type: [string, 'null'], format: date-time}
+        centre:
+          type: [object, 'null']
+          properties:
+            centre_name: {type: string}
+            address: {type: [string, 'null']}
+            contact_phone: {type: [string, 'null']}
+            contact_email: {type: [string, 'null']}
+            organisation_name: {type: string}
+        prescriber:
+          type: [object, 'null']
+          properties:
+            full_name: {type: string}
+            qualifications: {type: [string, 'null']}
+            professional_reg_no: {type: [string, 'null']}
+        patient:
+          type: object
+          properties:
+            local_patient_code: {type: string}
+            display_name: {type: string}
+            sex: {type: string}
+            age_years: {type: [integer, 'null']}
+            mobile: {type: [string, 'null']}
+        diagnoses: {type: array, items: {type: object}}
+        vitals: {type: [object, 'null']}
+        allergies: {type: array, items: {type: object}}
+        medicines:
+          type: array
+          items:
+            type: object
+            properties:
+              course_id: {type: string, format: uuid}
+              drug_code: {type: string}
+              generic_name: {type: string}
+              event_type: {type: string}
+              changed_here: {type: boolean}
+              brand_name_text: {type: [string, 'null']}
+              strength_label: {type: [string, 'null']}
+              dose_quantity: {type: [number, 'null']}
+              dose_unit: {type: [string, 'null']}
+              frequency_code: {type: [string, 'null']}
+              doses_per_day: {type: [number, 'null']}
+              route: {type: [string, 'null']}
+              duration_days: {type: [integer, 'null']}
+              instructions: {type: [string, 'null']}
+              prescriber_source: {type: [string, 'null']}
+        stopped:
+          type: array
+          items:
+            type: object
+            properties:
+              generic_name: {type: string}
+              action: {type: string, enum: [held, stopped]}
+              reason: {type: [string, 'null']}
+        advice:
+          type: object
+          properties:
+            lifestyle_advice: {type: [string, 'null']}
+            patient_education: {type: [string, 'null']}
+            referral_to: {type: [string, 'null']}
+        follow_up_date: {type: [string, 'null'], format: date}
