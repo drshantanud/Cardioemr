@@ -181,3 +181,8 @@ SELECT u.id::uuid, p.protocol_id, u.role, '00000000-0000-0000-0000-0000000000d4'
        (VALUES ('00000000-0000-0000-0000-0000000000d4','chief_investigator'),
                ('00000000-0000-0000-0000-0000000000d7','data_manager')) u(id, role)
  WHERE p.protocol_code IN ('CEMR-HF','CEMR-CAD');
+-- PI A is also chief investigator of the lipid registry, which has no other members yet: the study team page
+-- is where PI A gives the coordinator lipid export rights.
+INSERT INTO registry.study_memberships (user_id, protocol_id, study_role, approved_by, can_export)
+SELECT '00000000-0000-0000-0000-0000000000d4', protocol_id, 'chief_investigator', '00000000-0000-0000-0000-0000000000d4', true
+  FROM registry.registry_protocols WHERE protocol_code = 'CEMR-LIPID';

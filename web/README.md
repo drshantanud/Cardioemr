@@ -21,6 +21,7 @@ origin: `/api/v1/*` is passed through to the FastAPI backend (`CEMR_API_URL`), s
 | `/follow-up` | nurse, clinician, coordinator, PI | registry visits overdue, due now, or opening within 7 to 60 days at this centre, with a call button; patients who have died are left out |
 | `/data-quality` | clinician, coordinator, PI | required registry values still empty, by protocol and visit: completeness, the visits to complete (each opens its form) and the questions most often missing |
 | `/exports` | coordinator and PI request; another PI approves | request a de-identified export (variables by category, visits, participants, years, de-identification, file format); approve or reject with a note; the requester downloads the finished file while it lasts; every download is logged |
+| `/study-team` | clinician, coordinator, PI; the protocol's chief investigator manages | who has study access to a registry and who may request exports; the chief investigator adds members (study role, export rights, all or chosen centres, end date), removes export rights or revokes with a reason; others see their own access |
 | `/patients/{id}/edit` | same | change details; needs a reason, refuses to overwrite someone else's newer edit |
 
 Every request sends `X-Centre-Id` and `X-Acting-Role`; the API and row-level security decide what is allowed.

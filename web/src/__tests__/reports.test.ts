@@ -46,7 +46,9 @@ describe("export requests", () => {
 describe("menu", () => {
   it("shows reports and exports to the right roles", () => {
     expect(navFor("nurse").map((n) => n.href)).toEqual(["/patients", "/follow-up"]);
-    expect(navFor("research_coordinator").map((n) => n.href)).toEqual(["/patients", "/follow-up", "/data-quality", "/adjudication", "/exports"]);
+    expect(navFor("research_coordinator").map((n) => n.href)).toEqual(["/patients", "/follow-up", "/data-quality", "/adjudication", "/exports", "/study-team"]);
+    expect(navFor("clinician").map((n) => n.href)).toContain("/study-team");
+    expect(navFor("nurse").map((n) => n.href)).not.toContain("/study-team");
     expect(navFor("clinician").map((n) => n.href)).not.toContain("/exports");
   });
 });

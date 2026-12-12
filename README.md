@@ -49,7 +49,7 @@ transaction per request, switches to the database role for the acting role, and 
 | CAD | `/patients/{id}/pci-procedures`, `/pci-procedures/{id}` with lesions and stents |
 | Events | `POST /events`, `GET/PUT /events/{id}`, `GET /patients/{id}/events`, `PUT /events/{id}/adjudications/{id}`, `GET /protocols/{id}/adjudication-queue` |
 | Reports | `GET /protocols/{id}/follow-up-due`, `GET /protocols/{id}/missing-data` |
-| Exports | `POST/GET /exports`, `GET /exports/{id}`, `POST /exports/{id}/decision`, `GET /exports/{id}/file` |
+| Exports | `POST/GET /exports`, `GET /exports/{id}`, `POST /exports/{id}/decision`, `GET /exports/{id}/file`, `GET/POST /protocols/{id}/study-members`, `GET /protocols/{id}/study-members/candidates`, `PATCH /study-members/{id}` |
 
 Prefill (`backend/app/prefill.py`) fills `emr_derived` and `calculated` variables from the chart, using the
 variable's `derivation_key`. It never overwrites a stored value, records the source row, and leaves every
@@ -99,3 +99,12 @@ only: subject codes, days from index, ages above 89 written as 90, date variable
 | `CEMR_EXPORT_DIR` | Where finished export files are kept (required for exports) |
 | `CEMR_EXPORT_URL_KEY` | Key that signs 15-minute download links (random per start-up if unset) |
 | `CEMR_EXPORT_RETENTION_DAYS` | Days a finished export can be downloaded (default 7) |
+
+### Study team (migration 0014)
+
+Export rights come from a study membership with `can_export`. The chief investigator of a protocol, acting as
+principal investigator, manages its team on the Study team page: adds people who hold an active role at a
+participating centre (any study role except chief investigator), gives or removes export rights, limits a member
+to some participating centres, sets an end date, or revokes (final, with a reason). Nobody changes their own
+membership; a chief investigator's own membership is set by a platform administrator. Other users see only their
+own membership. The database enforces all of this (row security plus `registry.study_membership_guard`).
