@@ -17,6 +17,9 @@ Look-back windows, all relative to the assessment date (D):
   events "since last"  after the previous assessment of this enrolment (or from the index date) up to D;
                     reported events only, never entered in error or historical
   events before index  a reported event before the index date, or historical; nothing on file stays empty
+  index PCI         final PCI procedures dated index .. index+30; the first one gives the procedure details
+                    (date, indication, access, imaging, success, complications), the lesions and stents of
+                    all of them give the summary (a staged PCI in the window completes the index treatment)
 
 Every query runs as the acting role at the acting centre, so row-level
 security limits the chart to this centre's records."""
@@ -37,6 +40,7 @@ LAB_BEFORE, LAB_AFTER = 30, 7
 ECHO_BEFORE, ECHO_AFTER = 90, 7
 ENCOUNTER_LOOKBACK = 7
 INDEX_CABG_DAYS = 90    # CAD: CABG counts as part of the index revascularisation within 90 days of index
+INDEX_PCI_DAYS = 30     # CAD: a final PCI within 30 days of the index event is the index PCI (confirmed 2026-11-22)
 SEVERE_BLEEDING = {"severe", "life_threatening", "fatal"}
 
 LAB_ANALYTE = {"alt": "ALT", "apob": "APOB", "ck": "CK", "creatinine": "CREATININE", "haemoglobin": "HB",
@@ -238,6 +242,37 @@ class Chart:
     def convert(self, analyte: str, value, from_unit: str, to_unit: str):
         row = self.ctx.one("SELECT ref.convert_unit(%s, %s, %s, %s) AS v", (analyte, value, from_unit, to_unit))
         return None if row["v"] is None else round(row["v"], 2)
+
+    def index_pcis(self) -> list[dict]:
+        """Final PCI procedures from the index date to 30 days after it, oldest first."""
+        def q():
+            idx = self.enrolment["index_date"]
+            if idx is None:
+                return []
+            return self.ctx.all("""
+                SELECT * FROM clinical.pci_procedures
+                 WHERE patient_id = %s AND status = 'final' AND procedure_date BETWEEN %s AND %s
+                 ORDER BY procedure_date, created_at""",
+                (self.patient, idx, idx + timedelta(days=INDEX_PCI_DAYS)))
+        return self._memo("index_pci", q)
+
+    def index_pci_lesions(self) -> list[dict]:
+        """Lesions of the index PCI procedures, each with its stents and their catalogue device type."""
+        def q():
+            ids = [p["procedure_id"] for p in self.index_pcis()]
+            if not ids:
+                return []
+            return self.ctx.all("""
+                SELECT l.lesion_id, l.procedure_id, l.vessel, l.treatment, l.is_cto, l.is_bifurcation,
+                       l.final_timi_flow,
+                       coalesce((SELECT json_agg(json_build_object('diameter_mm', s.diameter_mm, 'length_mm', s.length_mm,
+                                                                   'device_type', d.device_type) ORDER BY s.sequence_number)
+                                   FROM clinical.pci_stents s LEFT JOIN ref.stent_devices d USING (stent_device_id)
+                                  WHERE s.lesion_id = l.lesion_id), '[]'::json) AS stents
+                  FROM clinical.pci_lesions l JOIN clinical.pci_procedures p USING (procedure_id)
+                 WHERE l.procedure_id = ANY(%s)
+                 ORDER BY p.procedure_date, p.created_at, l.lesion_number""", (ids,))
+        return self._memo("index_pci_lesions", q)
 
     def lipid_baseline(self) -> Decimal | None:
         row = self._memo("lipid_bl", lambda: self.ctx.one(
@@ -592,6 +627,88 @@ def r_event_in_index_window(ch: Chart, d: dict):
     return None
 
 
+# --- index PCI ------------------------------------------------------------------------
+PCI_COLUMN = {"pci_date": "procedure_date", "pci_indication": "indication", "pci_urgency": "urgency",
+              "pci_access_site": "access_site", "pci_imaging": "imaging_guidance", "pci_physiology": "physiology",
+              "pci_success": "procedural_success", "pci_complications": "complications"}
+VESSEL_ORDER = ["LM", "LAD", "LCX", "RCA", "RAMUS", "DIAGONAL", "OM", "PDA", "PLV", "SVG", "LIMA", "RIMA", "RADIAL_GRAFT"]
+DEVICE_ORDER = ["DES", "BMS", "BVS", "DCB", "covered"]
+NOT_TREATED = {"deferred_by_physiology"}   # physiology said leave it: looked at, not treated
+
+
+def r_index_pci_done(ch: Chart, d: dict):
+    """Yes once a final PCI is on file in the window; no only once the window has closed without one."""
+    if d["variable_code"] != "index_pci_done":
+        raise NotAutomated
+    idx = ch.enrolment["index_date"]
+    if idx is None:
+        return None
+    pcis = ch.index_pcis()
+    if pcis:
+        return Found(True, "clinical.pci_procedures", pcis[0]["procedure_id"])
+    if ch.d > idx + timedelta(days=INDEX_PCI_DAYS):
+        return Found(False, "clinical.pci_procedures", None)
+    return None
+
+
+def r_index_pci(ch: Chart, d: dict):
+    """A detail of the index procedure (the first final PCI in the window)."""
+    col = PCI_COLUMN.get(d["variable_code"])
+    if col is None:
+        raise NotAutomated
+    pcis = ch.index_pcis()
+    if not pcis or pcis[0][col] is None:
+        return None
+    value = pcis[0][col]
+    if col == "complications":
+        if not value:
+            return None
+        # "none" only when nothing else was ticked
+        value = [c for c in value if c != "none"] or ["none"]
+    return Found(value, "clinical.pci_procedures", pcis[0]["procedure_id"])
+
+
+def r_pci_summary(ch: Chart, d: dict):
+    """Lesions and stents of the index PCI procedures.  A lesion deferred by physiology is not counted
+    as treated; a failed attempt is.  Answers that would need a guess (a stent typed by name, whose
+    device type is unknown; a treated lesion without its final TIMI flow) are left empty."""
+    code = d["variable_code"]
+    pcis = ch.index_pcis()
+    if not pcis:
+        return None
+    src = ("clinical.pci_procedures", pcis[0]["procedure_id"])
+    lesions = [l for l in ch.index_pci_lesions() if l["treatment"] not in NOT_TREATED]
+    if not lesions:
+        return None
+    stents = [s for l in lesions for s in l["stents"]]
+    if code == "pci_vessels_treated":
+        seen = {l["vessel"] for l in lesions}
+        return Found([v for v in VESSEL_ORDER if v in seen], *src)
+    if code == "pci_lesions_treated":
+        return Found(len(lesions), *src)
+    if code == "pci_stents_count":
+        return Found(len(stents), *src)
+    if code == "pci_total_stent_length_mm":
+        return Found(float(sum(Decimal(str(s["length_mm"])) for s in stents)), *src)
+    if code == "pci_min_stent_diameter_mm":
+        return Found(min(float(s["diameter_mm"]) for s in stents), *src) if stents else None
+    if code == "pci_device_types":
+        if any(s["device_type"] is None for s in stents):
+            return None
+        types = {s["device_type"] for s in stents} | ({"DCB"} if any(l["treatment"] == "DCB" for l in lesions) else set())
+        return Found([t for t in DEVICE_ORDER if t in types], *src) if types else None
+    if code == "pci_bifurcation_treated":
+        return Found(any(l["is_bifurcation"] for l in lesions), *src)
+    if code == "pci_cto_treated":
+        return Found(any(l["is_cto"] for l in lesions), *src)
+    if code == "pci_final_timi3":
+        flows = [l["final_timi_flow"] for l in lesions]
+        if any(f is not None and f != 3 for f in flows):
+            return Found(False, *src)
+        return Found(True, *src) if all(f == 3 for f in flows) else None
+    raise NotAutomated
+
+
 RULES: dict[str, Callable[[Chart, dict], Found | None]] = {
     "emr.registration_sex": r_registration_sex,
     "calc.age_at_index": r_age_at_index,
@@ -621,6 +738,9 @@ RULES: dict[str, Callable[[Chart, dict], Found | None]] = {
     "emr.event_before_index": r_event_before_index,
     "emr.event_in_window": r_event_in_index_window,
     "calc.event_in_window": r_event_in_index_window,
+    "calc.index_pci": r_index_pci_done,
+    "emr.index_pci": r_index_pci,
+    "calc.pci_summary": r_pci_summary,
 }
 
 
