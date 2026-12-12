@@ -41,7 +41,7 @@ def test_me_unknown_subject_is_401(client, token):
 # --- search -------------------------------------------------------------------
 
 def test_list_patients_at_own_centre(client, as_user):
-    r = client.get(f"{API}/patients", headers=as_user("asa"))
+    r = client.get(f"{API}/patients?limit=100", headers=as_user("asa"))     # other test files register patients too
     assert r.status_code == 200
     codes = {p["local_patient_code"] for p in r.json()["items"]}
     assert "PUN1-000001" in codes

@@ -64,6 +64,17 @@ test("cardiologist writes, prescribes, signs and amends a consultation", async (
   await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
   await expect(page.getByText("Started: Bisoprolol 1.25 mg · 1 tablet OD")).toBeVisible();
 
+  // The signed consultation prints a prescription with the prescriber's details and the new medicine.
+  await page.getByRole("link", { name: "Print prescription" }).click();
+  const rx = page.getByRole("article", { name: "Prescription" });
+  await expect(rx.getByText("MD, DM (Cardiology)")).toBeVisible();
+  await expect(rx.getByText("Reg. no. MMC 2009/04/1234")).toBeVisible();
+  await expect(rx.getByText("Tab. BISOPROLOL 1.25 mg")).toBeVisible();
+  await expect(rx.getByText("1 tablet once daily · continue")).toBeVisible();
+  await expect(rx.getByText("Atenolol")).toBeVisible();          // allergy printed
+  await expect(rx.getByText("DRAFT")).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to the consultation" }).click();
+
   // Amend the plan with a reason; the original stays visible in the history.
   const plan = page.locator(".readonly-field", { hasText: "Plan: investigations" });
   await plan.getByRole("button", { name: "Amend" }).click();

@@ -13,6 +13,10 @@ INSERT INTO iam.users (user_id, full_name, email, auth_subject) VALUES
  ('00000000-0000-0000-0000-0000000000d4','PI A','pia@example.org','sub-pia'),
  ('00000000-0000-0000-0000-0000000000d7','Coordinator A','rca@example.org','sub-rca'),
  ('00000000-0000-0000-0000-0000000000d8','Nurse A','nua@example.org','sub-nua');
+UPDATE iam.users SET qualifications = 'MD, DM (Cardiology)', professional_reg_no = 'MMC 2009/04/1234'
+ WHERE user_id = '00000000-0000-0000-0000-0000000000d1';
+UPDATE iam.centres SET address = '2nd floor, 14 Prabhat Road, Erandwane, Pune 411004', contact_phone = '020 2567 1234'
+ WHERE centre_id = '00000000-0000-0000-0000-00000000c0a1';
 INSERT INTO iam.users (user_id, full_name, email, auth_subject, status) VALUES
  ('00000000-0000-0000-0000-0000000000d9','Suspended','sus@example.org','sub-sus','suspended');
 INSERT INTO iam.user_centre_roles (user_id, organisation_id, centre_id, role) VALUES

@@ -224,4 +224,10 @@ PASS  all 18 endpoint definitions active
 PASS  the nine catalogue stents are verified
 PASS  no stent review note still asks for a check
 PASS  the three registry protocols active with an approval date
-Total: 201 passed, 0 failed (migrations 0001-0011, 2026-12-11)
+--- 25. Migration 0013: printable prescription
+PASS  qualifications are kept short enough to print [23514: new row for relation "users" violates check constraint "users_qualifications_check"]
+PASS  an assistant reads the letterhead of the centre they act at
+PASS  the prescriber's qualifications are readable at the centre
+PASS  printing a prescription is logged as its own access type
+PASS  the letterhead function is granted to the app roles only
+Total: 206 passed, 0 failed (migrations 0001-0011 and 0013, 2026-12-12)
