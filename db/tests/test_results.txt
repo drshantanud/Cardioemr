@@ -224,4 +224,19 @@ PASS  all 18 endpoint definitions active
 PASS  the nine catalogue stents are verified
 PASS  no stent review note still asks for a check
 PASS  the three registry protocols active with an approval date
-Total: 201 passed, 0 failed (migrations 0001-0011, 2026-12-11)
+--- 24. Migration 0012: adverse drug reactions and adherence
+PASS  a nurse records a reaction linked to the medicine
+PASS  a reaction cannot name another drug than its linked medicine [23514: the reaction names a different drug from the medicine it is linked to]
+PASS  a reaction cannot start in the future [23514: the reaction cannot start in the future]
+PASS  the reaction itself cannot be rewritten [23514: the drug, reaction and onset of a recorded reaction cannot change; mark it entered in error and record it again]
+PASS  resolving a reaction dates it today by default
+PASS  resolution cannot precede onset [23514: new row for relation "adverse_drug_reactions" violates check constraint "adr_resolved_after_onset"]
+PASS  a reaction entered in error stays so [23514: this reaction was marked entered in error]
+PASS  reactions are never deleted [42501: permission denied for table adverse_drug_reactions]
+PASS  overall and per-medicine adherence recorded
+PASS  an adherence assessment is not edited [23514: an adherence assessment is not edited; mark it entered in error and record it again]
+PASS  a wrong assessment is marked entered in error
+PASS  adherence cannot be assessed in the future [23514: adherence cannot be assessed in the future]
+PASS  assistants do not record adherence [42501: permission denied for table medication_adherence]
+PASS  reaction and adherence errors are mapped
+Total: 215 passed, 0 failed (migrations 0001-0012, 2026-12-12)

@@ -29,7 +29,7 @@ const REGISTRY: Role[] = ["clinician", "research_coordinator", "principal_invest
 export type Capability =
   | "patients.read" | "patients.register" | "patients.edit" | "registry.read"
   | "consult.start" | "consult.edit" | "consult.sign" | "meds.prescribe" | "vitals.record" | "diagnosis.write"
-  | "allergy.write" | "consent.record" | "consent.research" | "registry.screen" | "registry.enrol"
+  | "allergy.write" | "adr.write" | "adherence.write" | "consent.record" | "consent.research" | "registry.screen" | "registry.enrol"
   | "registry.assess" | "registry.lock" | "registry.unlock" | "suggestion.read"
   | "pci.read" | "pci.write" | "event.read" | "event.report" | "event.correct" | "adjudication.read" | "adjudication.decide"
   | "report.follow_up" | "report.missing_data" | "export.request" | "export.decide";
@@ -46,6 +46,8 @@ const CAPABILITIES: Record<Capability, Role[]> = {
   "vitals.record": ["assistant", "nurse", "clinician"],
   "diagnosis.write": ["clinician", "nurse"],
   "allergy.write": ["assistant", "nurse", "clinician"],
+  "adr.write": ["nurse", "clinician"],
+  "adherence.write": ["nurse", "clinician", "research_coordinator"],
   "consent.record": FRONT_DESK,
   "consent.research": REGISTRY,
   "suggestion.read": [...REGISTRY, "nurse"],

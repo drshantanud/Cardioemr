@@ -35,6 +35,7 @@ tags:
   - name: Events
   - name: Reports
   - name: Exports
+  - name: Drug safety
 
 paths:
   /me:
@@ -385,6 +386,114 @@ paths:
           content: {application/json: {schema: {type: object}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /patients/{patientId}/adverse-drug-reactions:
+    parameters: [{$ref: '#/components/parameters/PatientId'}, {$ref: '#/components/parameters/CentreId'}, {$ref: '#/components/parameters/ActingRole'}]
+    get:
+      tags: [Drug safety]
+      operationId: listAdverseDrugReactions
+      summary: Adverse drug reactions at this centre, active first; entered-in-error ones are left out
+      x-roles: [assistant, nurse, clinician, research_coordinator, principal_investigator]
+      parameters: [{name: include_inactive, in: query, schema: {type: boolean, default: true}}]
+      responses:
+        '200':
+          description: Reactions
+          content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/AdverseDrugReaction'}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Drug safety]
+      operationId: recordAdverseDrugReaction
+      summary: Record a reaction to a medicine on the list (course_id) or to a drug by code; the medicine itself is changed separately
+      description: >-
+        Errors: ADR_FUTURE_ONSET (onset after today), VALIDATION_FAILED (unknown drug, medicine or result).
+        Recording a reaction does not hold or stop the medicine, and does not record an allergy.
+      x-roles: [nurse, clinician]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewReaction'}}}
+      responses:
+        '201':
+          description: Recorded
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AdverseDrugReaction'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /adverse-drug-reactions/{adrId}:
+    parameters:
+      - {name: adrId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/CentreId'}
+      - {$ref: '#/components/parameters/ActingRole'}
+    patch:
+      tags: [Drug safety]
+      operationId: updateAdverseDrugReaction
+      summary: Resolve a reaction, or change its severity, causality or the action taken; mark it entered in error
+      description: >-
+        The drug, reaction and onset never change (ADR_FACTS_FIXED); record the reaction again instead.
+        Resolving without resolved_on dates it today. A reaction entered in error cannot change (ADR_ENTERED_IN_ERROR).
+        ADR_RESOLVED_BEFORE_ONSET when resolved_on is before the onset.
+      x-roles: [nurse, clinician]
+      parameters: [{$ref: '#/components/parameters/IfMatch'}, {$ref: '#/components/parameters/ChangeReasonRequired'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReactionUpdate'}}}
+      responses:
+        '200':
+          description: Updated
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AdverseDrugReaction'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /patients/{patientId}/adherence:
+    parameters: [{$ref: '#/components/parameters/PatientId'}, {$ref: '#/components/parameters/CentreId'}, {$ref: '#/components/parameters/ActingRole'}]
+    get:
+      tags: [Drug safety]
+      operationId: listAdherence
+      summary: Adherence assessments, newest first (entered-in-error ones left out)
+      x-roles: [assistant, nurse, clinician, research_coordinator, principal_investigator]
+      parameters: [{name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}]
+      responses:
+        '200':
+          description: Assessments
+          content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/AdherenceAssessment'}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Drug safety]
+      operationId: recordAdherence
+      summary: Record adherence for all medicines together (no course_id) or for one medicine
+      description: >-
+        assessed_on defaults to today; ADHERENCE_FUTURE when it is after today. The lipid registry
+        prefill reads the latest assessment in the 90 days before a visit (emr.adherence_latest).
+      x-roles: [nurse, clinician, research_coordinator]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewAdherence'}}}
+      responses:
+        '201':
+          description: Recorded
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AdherenceAssessment'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /adherence/{adherenceId}:
+    parameters:
+      - {name: adherenceId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/CentreId'}
+      - {$ref: '#/components/parameters/ActingRole'}
+    patch:
+      tags: [Drug safety]
+      operationId: voidAdherence
+      summary: Mark an adherence assessment entered in error (assessments are never edited)
+      x-roles: [nurse, clinician, research_coordinator]
+      parameters: [{$ref: '#/components/parameters/IfMatch'}, {$ref: '#/components/parameters/ChangeReasonRequired'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AdherenceUpdate'}}}
+      responses:
+        '200':
+          description: Updated
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AdherenceAssessment'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
   /concepts:
     parameters: [{$ref: '#/components/parameters/CentreId'}, {$ref: '#/components/parameters/ActingRole'}]
     get:
@@ -418,6 +527,8 @@ paths:
                   medications: {type: array, items: {$ref: '#/components/schemas/MedicationCourse'}}
                   diagnoses: {type: array, items: {type: object}}
                   allergies: {type: array, items: {type: object}}
+                  adverse_drug_reactions: {type: array, items: {$ref: '#/components/schemas/AdverseDrugReaction'}, description: Active reactions}
+                  latest_adherence: {oneOf: [{$ref: '#/components/schemas/AdherenceAssessment'}, {type: 'null'}], description: Latest assessment of all medicines together}
                   latest_vitals: {type: [object, 'null']}
                   latest_labs: {type: array, items: {type: object}, description: Latest value per summary analyte}
                   latest_echo: {type: [object, 'null']}
@@ -1392,7 +1503,7 @@ paths:
       x-roles: [clinician, research_coordinator, principal_investigator, nurse]
       parameters:
         - {name: include_retired, in: query, schema: {type: boolean, default: false},
-           description: Also list retired devices, to label older records}
+           description: "Also list retired devices, to label older records"}
       responses:
         '200':
           description: Devices in picker order
@@ -2894,3 +3005,134 @@ components:
             missing_value_codes: {type: object}
             manifest: {type: [object, 'null'], description: 'What the file holds: tables and row counts, centres, de-identification rules'}
             row_version: {type: integer}
+    AdverseDrugReaction:
+      type: object
+      properties:
+        adr_id: {type: string, format: uuid}
+        patient_id: {type: string, format: uuid}
+        course_id: {type: [string, 'null'], format: uuid, description: The medicine on the list it is linked to}
+        drug_code: {type: string}
+        generic_name: {type: string}
+        reaction_text: {type: string}
+        onset_date: {type: string, format: date}
+        severity: {type: string, enum: [mild, moderate, severe, life_threatening]}
+        action_taken: {type: string, enum: [none, dose_reduced, held, discontinued, switched]}
+        causality: {type: [string, 'null'], enum: [certain, probable, possible, unlikely, unassessable, null]}
+        supporting_result_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [active, resolved, entered_in_error]}
+        resolved_on: {type: [string, 'null'], format: date}
+        created_at: {type: string, format: date-time}
+        recorded_by_name: {type: [string, 'null']}
+        row_version: {type: integer}
+    AdherenceAssessment:
+      type: object
+      properties:
+        adherence_id: {type: string, format: uuid}
+        patient_id: {type: string, format: uuid}
+        course_id: {type: [string, 'null'], format: uuid, description: Empty for all medicines together}
+        drug_code: {type: [string, 'null']}
+        generic_name: {type: [string, 'null']}
+        encounter_id: {type: [string, 'null'], format: uuid}
+        assessed_on: {type: string, format: date}
+        adherence: {type: string, enum: [good, partial, poor, unknown]}
+        method: {type: [string, 'null'], enum: [self_report, pill_count, refill_record, questionnaire, caregiver, null]}
+        barriers: {type: array, items: {type: string}}
+        notes: {type: [string, 'null']}
+        status: {type: string, enum: [recorded, entered_in_error]}
+        created_at: {type: string, format: date-time}
+        recorded_by_name: {type: [string, 'null']}
+        row_version: {type: integer}
+    AdherenceUpdate:
+      additionalProperties: false
+      properties:
+        status: {const: entered_in_error, type: string}
+      required: [status]
+      type: object
+    NewAdherence:
+      additionalProperties: false
+      properties:
+        adherence:
+          enum: [good, partial, poor, unknown]
+          type: string
+        assessed_on:
+          default: null
+          format: date
+          type: [string, 'null']
+        barriers:
+          items:
+            enum: [cost, side_effects, forgetfulness, pill_burden, availability, belief, other]
+            type: string
+          maxItems: 7
+          type: array
+        course_id:
+          default: null
+          description: Empty for all medicines together
+          format: uuid
+          type: [string, 'null']
+        encounter_id:
+          default: null
+          format: uuid
+          type: [string, 'null']
+        method:
+          default: null
+          enum: [self_report, pill_count, refill_record, questionnaire, caregiver, null]
+          type: [string, 'null']
+        notes:
+          default: null
+          maxLength: 1000
+          type: [string, 'null']
+      required: [adherence]
+      type: object
+    NewReaction:
+      additionalProperties: false
+      properties:
+        action_taken:
+          enum: [none, dose_reduced, held, discontinued, switched]
+          type: string
+        causality:
+          default: null
+          enum: [certain, probable, possible, unlikely, unassessable, null]
+          type: [string, 'null']
+        course_id:
+          default: null
+          format: uuid
+          type: [string, 'null']
+        drug_code:
+          default: null
+          pattern: ^[A-Z0-9_]+$
+          type: [string, 'null']
+        onset_date: {format: date, type: string}
+        reaction_text: {maxLength: 300, minLength: 2, type: string}
+        severity:
+          enum: [mild, moderate, severe, life_threatening]
+          type: string
+        supporting_result_id:
+          default: null
+          format: uuid
+          type: [string, 'null']
+      required: [reaction_text, onset_date, severity, action_taken]
+      type: object
+    ReactionUpdate:
+      additionalProperties: false
+      properties:
+        action_taken:
+          default: null
+          enum: [none, dose_reduced, held, discontinued, switched, null]
+          type: [string, 'null']
+        causality:
+          default: null
+          enum: [certain, probable, possible, unlikely, unassessable, null]
+          type: [string, 'null']
+        resolved_on:
+          default: null
+          format: date
+          type: [string, 'null']
+        severity:
+          default: null
+          enum: [mild, moderate, severe, life_threatening, null]
+          type: [string, 'null']
+        status:
+          default: null
+          enum: [active, resolved, entered_in_error, null]
+          type: [string, 'null']
+      type: object

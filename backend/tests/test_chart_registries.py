@@ -149,6 +149,29 @@ def test_gdmt_only_for_hf(client, as_user, idem):
     assert r.status_code == 409
 
 
+def test_lipid_visit_prefills_adherence(client, as_user, idem):
+    """Latest adherence in the 90 days before the visit, of all medicines or of a lipid-lowering one; worst wins."""
+    from datetime import date, timedelta
+    today = date.today()
+    statin = "1a000000-0000-0000-0000-000000000007"
+    for body in ({"adherence": "good", "assessed_on": str(today - timedelta(days=1))},
+                 {"adherence": "good", "assessed_on": str(today - timedelta(days=1)), "course_id": statin},
+                 {"adherence": "poor", "assessed_on": str(today - timedelta(days=200)), "course_id": statin}):
+        r = client.post(f"{API}/patients/{PATIENT2}/adherence", json=body, headers=as_user("nua"))
+        assert r.status_code == 201, r.json()
+    r = client.post(f"{API}/patients/{PATIENT2}/adherence", headers=as_user("rca"),
+                    json={"adherence": "partial", "course_id": statin, "assessed_on": str(today - timedelta(days=1)),
+                          "method": "pill_count", "barriers": ["side_effects"]})
+    assert r.status_code == 201
+    enrolment = client.get(f"{API}/assessments/{state['lipid_assessment']}", headers=as_user("dra")).json()["enrolment_id"]
+    r = client.post(f"{API}/enrolments/{enrolment}/assessments", headers={**as_user("dra"), **idem()},
+                    json={"visit_code": "W6_12", "assessment_type": "scheduled", "assessment_date": str(today),
+                          "prefill": True})
+    assert r.status_code == 201, r.json()
+    v = values(r.json()["prefill"])
+    assert v["adherence"]["value"] == "partial" and v["adherence"]["source_table"] == "clinical.medication_adherence"
+
+
 # --- lipid targets -----------------------------------------------------------------
 
 def test_lipid_targets_under_both_guidelines(client, as_user):

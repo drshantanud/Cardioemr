@@ -380,3 +380,7 @@ table.gdmt .input { min-height: 30px; padding: 3px 6px; font-size: 0.85rem; }
   .stat-row { grid-template-columns: minmax(0, 1fr); }
   .var-options { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* adverse drug reactions and adherence */
+.subhead { font-size: 0.95rem; margin: 0 0 6px; }
+.adherence-list li { padding: 4px 0; }

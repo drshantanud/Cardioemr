@@ -40,6 +40,7 @@ transaction per request, switches to the database role for the acting role, and 
 |---|---|
 | Session and patients | `GET /me` (centres and roles, no centre headers), `GET/POST /patients`, `GET/PATCH /patients/{id}`, `POST /patients/{id}/consents`, `POST /consents/{id}/withdraw` |
 | Consultations | `GET/POST /patients/{id}/encounters`, `GET/PUT /encounters/{id}` (draft), `POST /encounters/{id}/sign`, `POST /encounters/{id}/amendments`, `GET/POST /patients/{id}/vitals`, `GET/POST /patients/{id}/diagnoses`, `PATCH /diagnoses/{id}`, `POST /patients/{id}/allergies`, `PATCH /allergies/{id}`, `GET /concepts`, `GET /patients/{id}/clinical-summary` |
+| Drug safety | `GET/POST /patients/{id}/adverse-drug-reactions`, `PATCH /adverse-drug-reactions/{id}`, `GET/POST /patients/{id}/adherence`, `PATCH /adherence/{id}` |
 | Medicines | `GET /drugs`, `GET/POST /patients/{id}/medications`, `GET /medication-courses/{id}`, `POST /medication-courses/{id}/events`, `POST /medication-events/{id}/void` |
 | Protocols and dictionaries | `/registries`, `/protocols/{id}`, `/protocols/{id}/data-dictionary` |
 | Suggestions and enrolment | `/registry-suggestions`, `/enrolments` (screening, eligibility, enrol, status, schedule) |
@@ -77,6 +78,21 @@ voided, never deleted. Prescribing is refused when the drug is already active (`
 active allergy names the drug, its ingredient or one of its classes (`ALLERGY`); a beta-blocker class allergy
 also covers atenolol and propranolol. Migration 0008 adds 25 commonly co-prescribed drugs in classes of their
 own so they do not count towards the GDMT pillars; **the catalogue additions need clinical review.**
+
+### Adverse drug reactions and adherence (migration 0012)
+
+A nurse or clinician records an adverse drug reaction against a medicine on the list, or against any drug from
+the catalogue (for a reaction before the patient came here): the reaction, when it started, severity, what was
+done and how likely the drug caused it. The drug, reaction and onset never change once saved; severity,
+causality, the action and resolution can, with a reason, and a wrong record is marked entered in error.
+Recording a reaction changes nothing on the medicine (the clinician holds, reduces or stops it in the medicines
+list) and is not an allergy, so it does not block prescribing; the medicines list marks a drug with an active
+reaction and warns when it is prescribed again.
+
+Adherence is recorded by a nurse, clinician or research coordinator for all medicines together or for one
+medicine, with how it was assessed and why doses are missed; an assessment is never edited. The lipid registry's
+"adherence to lipid-lowering therapy" is filled from the latest assessment in the 90 days before the visit, of all
+medicines or of a lipid-lowering one, taking the worst when several share that date.
 
 ### Events and adjudication (migration 0006)
 
