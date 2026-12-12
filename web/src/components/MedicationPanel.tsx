@@ -4,7 +4,8 @@ import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { DOSE_UNITS, FREQUENCIES, ROUTES, courseLine, dailyDose, doseLine, eventLabel } from "@/lib/meds";
 import { useSession } from "@/lib/session";
-import type { Concept, Drug, MedicationCourse } from "@/lib/types";
+import { reactionsByDrug } from "@/lib/drugSafety";
+import type { AdverseDrugReaction, Concept, Drug, MedicationCourse } from "@/lib/types";
 import { ErrorBanner, Field, Loading, StatusBadge } from "./ui";
 
 interface DoseValues {
@@ -177,11 +178,12 @@ function DrugSearch({ onPick }: { onPick: (d: Drug) => void }) {
 
 type Action = { kind: "add" } | { kind: "change" | "hold" | "stop"; course: MedicationCourse } | null;
 
-export function MedicationPanel({ patientId, encounterId, canPrescribe, onChanged }: {
-  patientId: string; encounterId?: string; canPrescribe: boolean; onChanged?: () => void;
+export function MedicationPanel({ patientId, encounterId, canPrescribe, onChanged, refreshKey }: {
+  patientId: string; encounterId?: string; canPrescribe: boolean; onChanged?: () => void; refreshKey?: number;
 }) {
   const { api } = useSession();
   const [courses, setCourses] = useState<MedicationCourse[] | null>(null);
+  const [reactions, setReactions] = useState<Map<string, AdverseDrugReaction[]>>(new Map());
   const [reasons, setReasons] = useState<Concept[]>([]);
   const [showStopped, setShowStopped] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -201,6 +203,8 @@ export function MedicationPanel({ patientId, encounterId, canPrescribe, onChange
       const r = await api<{ items: MedicationCourse[] }>(`/patients/${patientId}/medications`, {
         query: { include_stopped: true } });
       setCourses(r.data.items);
+      api<{ items: AdverseDrugReaction[] }>(`/patients/${patientId}/adverse-drug-reactions`, { query: { include_inactive: false } })
+        .then((x) => setReactions(reactionsByDrug(x.data.items))).catch(() => undefined);
     } catch (e) {
       setError(e instanceof ApiError ? e.userMessage : "Could not load medicines");
     }
@@ -213,6 +217,9 @@ export function MedicationPanel({ patientId, encounterId, canPrescribe, onChange
         .catch(() => undefined);
     }
   }, [load, api, canPrescribe]);
+  useEffect(() => {
+    if (refreshKey) void load();
+  }, [refreshKey, load]);
 
   const begin = (a: Action) => {
     setError(null);
@@ -261,6 +268,9 @@ export function MedicationPanel({ patientId, encounterId, canPrescribe, onChange
               <div className="row" style={{ gap: 6 }}>
                 <strong>{c.generic_name}</strong>
                 {c.status !== "active" && <StatusBadge status={c.status} />}
+                {reactions.has(c.drug_code) && (
+                  <span className="badge badge-danger" title={reactions.get(c.drug_code)!.map((r) => r.reaction_text).join(", ")}>reaction</span>
+                )}
                 {c.current_dose?.prescriber_source && c.current_dose.prescriber_source !== "this_centre" && (
                   <span className="badge">{c.current_dose.prescriber_source.replace(/_/g, " ")}</span>
                 )}
@@ -338,6 +348,11 @@ export function MedicationPanel({ patientId, encounterId, canPrescribe, onChange
                   <strong>{drug.generic_name}</strong>
                   <button type="button" className="link-button small" onClick={() => setDrug(null)}>change medicine</button>
                 </div>
+                {reactions.has(drug.drug_code) && (
+                  <div className="banner banner-warn" role="alert">
+                    Recorded reaction to {drug.generic_name}: {reactions.get(drug.drug_code)!.map((r) => `${r.reaction_text} (${r.severity.replace(/_/g, " ")})`).join("; ")}.
+                  </div>
+                )}
                 <DoseForm v={dose} set={setDose} products={drug.products} unit={drug.reference_unit} idPrefix="add" />
                 <div className="form-grid">
                   <Field label="Prescribed by" htmlFor="add-source" className="span-3">

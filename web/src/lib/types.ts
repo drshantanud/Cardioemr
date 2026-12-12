@@ -342,6 +342,8 @@ export interface ClinicalSummary {
   medications: MedicationCourse[];
   diagnoses: Diagnosis[];
   allergies: Allergy[];
+  adverse_drug_reactions?: AdverseDrugReaction[];
+  latest_adherence?: AdherenceAssessment | null;
   latest_vitals: VitalsRow | null;
   latest_labs: LabSummary[];
   latest_echo: { performed_on: string; lvef: number | null; lvef_method: string | null; rv_function: string | null;
@@ -781,4 +783,49 @@ export interface DictionaryItem {
   data_type: string;
   visit_code: string;
   requirement: string;
+}
+
+// ---- adverse drug reactions and adherence (migration 0012) ------------------
+
+export type AdrSeverity = "mild" | "moderate" | "severe" | "life_threatening";
+export type AdrAction = "none" | "dose_reduced" | "held" | "discontinued" | "switched";
+export type AdrCausality = "certain" | "probable" | "possible" | "unlikely" | "unassessable";
+
+export interface AdverseDrugReaction {
+  adr_id: string;
+  patient_id: string;
+  course_id: string | null;
+  drug_code: string;
+  generic_name: string;
+  reaction_text: string;
+  onset_date: string;
+  severity: AdrSeverity;
+  action_taken: AdrAction;
+  causality: AdrCausality | null;
+  supporting_result_id: string | null;
+  status: "active" | "resolved" | "entered_in_error";
+  resolved_on: string | null;
+  created_at: string;
+  recorded_by_name: string | null;
+  row_version: number;
+}
+
+export type AdherenceLevel = "good" | "partial" | "poor" | "unknown";
+
+export interface AdherenceAssessment {
+  adherence_id: string;
+  patient_id: string;
+  course_id: string | null;
+  drug_code: string | null;
+  generic_name: string | null;
+  encounter_id: string | null;
+  assessed_on: string;
+  adherence: AdherenceLevel;
+  method: string | null;
+  barriers: string[];
+  notes: string | null;
+  status: "recorded" | "entered_in_error";
+  created_at: string;
+  recorded_by_name: string | null;
+  row_version: number;
 }

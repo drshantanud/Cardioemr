@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClinicalSummaryPanel } from "@/components/ClinicalSummaryPanel";
 import { DiagnosisForm, ROLE_LABELS } from "@/components/DiagnosisForm";
+import { DrugSafetyPanel } from "@/components/DrugSafetyPanel";
 import { MedicationPanel } from "@/components/MedicationPanel";
 import { VitalsForm, vitalsLine } from "@/components/VitalsForm";
 import { Card, ErrorBanner, Field, Loading, StatusBadge } from "@/components/ui";
@@ -144,6 +145,7 @@ export default function ConsultationPage() {
   const [enc, setEnc] = useState<Encounter | null>(null);
   const [patient, setPatient] = useState<PatientOverview["patient"] | null>(null);
   const [summary, setSummary] = useState<ClinicalSummary | null>(null);
+  const [safetyVersion, setSafetyVersion] = useState(0);
   const [complaintList, setComplaintList] = useState<Concept[]>([]);
   const [note, setNote] = useState<Note | null>(null);
   const [complaints, setComplaints] = useState<ComplaintEntry[]>([]);
@@ -499,7 +501,7 @@ export default function ConsultationPage() {
               ) : <div className="muted small">No medicine changes in this consultation.</div>
             ) : (
               <>
-                <MedicationPanel patientId={id} encounterId={enc.encounter_id} canPrescribe={can(role, "meds.prescribe")}
+                <MedicationPanel patientId={id} encounterId={enc.encounter_id} canPrescribe={can(role, "meds.prescribe")} refreshKey={safetyVersion}
                   onChanged={() => { void reloadEncounter(); void reloadSummary(); }} />
                 {enc.medication_events.length > 0 && (
                   <div className="small muted" style={{ marginTop: 12 }}>
@@ -508,6 +510,12 @@ export default function ConsultationPage() {
                 )}
               </>
             )}
+          </Card>
+
+          <Card title="Reactions and adherence">
+            <DrugSafetyPanel patientId={id} encounterId={enc.encounter_id}
+              can={{ adr: can(role, "adr.write"), adherence: can(role, "adherence.write") }}
+              onChanged={() => { void reloadSummary(); setSafetyVersion((v) => v + 1); }} />
           </Card>
 
           <Card title="Plan">

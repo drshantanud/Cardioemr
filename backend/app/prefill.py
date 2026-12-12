@@ -12,6 +12,8 @@ Look-back windows, all relative to the assessment date (D):
   echo              D-90 .. D+7, nearest to D
   clinical findings the assessment's own encounter, else the latest encounter in D-7 .. D
   lifestyle         latest observation on or before D
+  adherence         latest assessment in D-90 .. D, of all medicines together or of a lipid-lowering medicine;
+                    when several share that date the worst is taken
   diagnoses         active and confirmed on D (onset on or before D, when recorded)
   medicines         dose in force on D (clinical.course_dose_on); discontinued or held courses are off
   events "since last"  after the previous assessment of this enrolment (or from the index date) up to D;
@@ -37,6 +39,9 @@ LAB_BEFORE, LAB_AFTER = 30, 7
 ECHO_BEFORE, ECHO_AFTER = 90, 7
 ENCOUNTER_LOOKBACK = 7
 INDEX_CABG_DAYS = 90    # CAD: CABG counts as part of the index revascularisation within 90 days of index
+ADHERENCE_LOOKBACK = 90  # adherence: latest assessment in D-90 .. D
+LIPID_LOWERING = ["STATIN", "EZETIMIBE", "PCSK9_MAB", "PCSK9_SIRNA", "BEMPEDOIC_ACID"]
+ADHERENCE_RANK = {"poor": 0, "partial": 1, "good": 2, "unknown": 3}   # worst first
 SEVERE_BLEEDING = {"severe", "life_threatening", "fatal"}
 
 LAB_ANALYTE = {"alt": "ALT", "apob": "APOB", "ck": "CK", "creatinine": "CREATININE", "haemoglobin": "HB",
@@ -238,6 +243,18 @@ class Chart:
     def convert(self, analyte: str, value, from_unit: str, to_unit: str):
         row = self.ctx.one("SELECT ref.convert_unit(%s, %s, %s, %s) AS v", (analyte, value, from_unit, to_unit))
         return None if row["v"] is None else round(row["v"], 2)
+
+    def adherence(self, classes: list[str]) -> list[dict]:
+        """Assessments on the latest date in the window: overall, or of a medicine in one of the classes."""
+        return self._memo(("adherence", tuple(classes)), lambda: self.ctx.all("""
+            WITH a AS (
+              SELECT a.adherence_id, a.adherence, a.assessed_on, a.course_id FROM clinical.medication_adherence a
+                LEFT JOIN clinical.medication_courses c USING (course_id)
+               WHERE a.patient_id = %s AND a.status = 'recorded' AND a.assessed_on BETWEEN %s AND %s
+                 AND (a.course_id IS NULL OR EXISTS (SELECT 1 FROM ref.drug_class_members m
+                                                      WHERE m.drug_id = c.drug_id AND m.drug_class_code = ANY(%s))))
+            SELECT * FROM a WHERE assessed_on = (SELECT max(assessed_on) FROM a)""",
+            (self.patient, self.d - timedelta(days=ADHERENCE_LOOKBACK), self.d, classes)))
 
     def lipid_baseline(self) -> Decimal | None:
         row = self._memo("lipid_bl", lambda: self.ctx.one(
@@ -592,6 +609,16 @@ def r_event_in_index_window(ch: Chart, d: dict):
     return None
 
 
+def r_adherence(ch: Chart, d: dict):
+    if d["variable_code"] != "adherence":
+        raise NotAutomated
+    rows = ch.adherence(LIPID_LOWERING)
+    if not rows:
+        return None
+    worst = min(rows, key=lambda r: (ADHERENCE_RANK[r["adherence"]], r["course_id"] is None))
+    return Found(worst["adherence"], "clinical.medication_adherence", worst["adherence_id"])
+
+
 RULES: dict[str, Callable[[Chart, dict], Found | None]] = {
     "emr.registration_sex": r_registration_sex,
     "calc.age_at_index": r_age_at_index,
@@ -621,6 +648,7 @@ RULES: dict[str, Callable[[Chart, dict], Found | None]] = {
     "emr.event_before_index": r_event_before_index,
     "emr.event_in_window": r_event_in_index_window,
     "calc.event_in_window": r_event_in_index_window,
+    "emr.adherence_latest": r_adherence,
 }
 
 

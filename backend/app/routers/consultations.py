@@ -533,7 +533,8 @@ def list_concepts(domain: Literal["complaint", "diagnosis", "reason"], ctx: Ctx 
 @router.get("/patients/{patient_id}/clinical-summary")
 def clinical_summary(patient_id: uuid.UUID, response: Response, ctx: Ctx = Depends(READERS)):
     """What a clinician wants in view while writing the next note: the last signed consultation, current
-    medicines, active problems, allergies, latest vitals and the latest key results."""
+    medicines, active problems, allergies, active adverse drug reactions, the latest adherence assessment,
+    latest vitals and the latest key results."""
     _patient_here(ctx, patient_id)
     last = ctx.one(
         "SELECT encounter_id FROM clinical.encounters WHERE patient_id = %s AND status IN ('signed','amended') "
@@ -557,6 +558,7 @@ def clinical_summary(patient_id: uuid.UUID, response: Response, ctx: Ctx = Depen
     vitals = ctx.one("SELECT measured_at, bmi, " + ", ".join(VITAL_FIELDS) + " FROM clinical.vital_signs "
                      "WHERE patient_id = %s AND status = 'final' ORDER BY measured_at DESC LIMIT 1", (patient_id,))
     from .medications import current_medications      # late import: medications imports helpers from here
+    from .drug_safety import active_reactions, latest_adherence
     ctx.log_access("patient_record_view", patient_id, "clinical.clinical_summary", patient_id)
     return _jsonable({
         "last_signed_encounter": encounter_out(ctx, last["encounter_id"]) if last else None,
@@ -566,5 +568,7 @@ def clinical_summary(patient_id: uuid.UUID, response: Response, ctx: Ctx = Depen
         "allergies": ctx.all("SELECT allergy_id, allergen_type, allergen_text, reaction, severity, row_version "
                              "FROM clinical.allergies WHERE patient_id = %s AND status = 'active' ORDER BY created_at",
                              (patient_id,)),
+        "adverse_drug_reactions": active_reactions(ctx, patient_id),
+        "latest_adherence": latest_adherence(ctx, patient_id),
         "latest_vitals": vitals, "latest_labs": labs, "latest_echo": echo, "latest_ecg": ecg,
     })

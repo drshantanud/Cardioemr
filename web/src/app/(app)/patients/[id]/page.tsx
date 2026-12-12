@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AllergyForm } from "@/components/AllergyForm";
 import { DiagnosisForm, ROLE_LABELS } from "@/components/DiagnosisForm";
 import { ConsentForm, WithdrawConsent } from "@/components/ConsentForm";
+import { DrugSafetyPanel } from "@/components/DrugSafetyPanel";
 import { MedicationPanel } from "@/components/MedicationPanel";
 import { OutcomesPanel } from "@/components/OutcomesPanel";
 import { RegistryPanel } from "@/components/RegistryPanel";
@@ -38,6 +39,8 @@ function Overview() {
   const [summary, setSummary] = useState<ClinicalSummary | null>(null);
   const [panel, setPanel] = useState<"vitals" | "diagnosis" | "allergy" | "consent" | null>(null);
   const [withdrawing, setWithdrawing] = useState<Consent | null>(null);
+  const [medsVersion, setMedsVersion] = useState(0);
+  const [safetyVersion, setSafetyVersion] = useState(0);
   const [registries, setRegistries] = useState<Registry[]>([]);
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -216,7 +219,12 @@ function Overview() {
         </div>
         <div className="stack">
           <Card title="Current medicines">
-            <MedicationPanel patientId={p.patient_id} canPrescribe={can(role, "meds.prescribe")} onChanged={() => void loadSummary()} />
+            <MedicationPanel patientId={p.patient_id} canPrescribe={can(role, "meds.prescribe")} refreshKey={safetyVersion}
+              onChanged={() => { void loadSummary(); setMedsVersion((v) => v + 1); }} />
+          </Card>
+          <Card title="Reactions and adherence">
+            <DrugSafetyPanel patientId={p.patient_id} refreshKey={medsVersion} onChanged={() => setSafetyVersion((v) => v + 1)}
+              can={{ adr: can(role, "adr.write"), adherence: can(role, "adherence.write") }} />
           </Card>
           <Card title="Problem list" flush actions={can(role, "diagnosis.write") && panel !== "diagnosis" ? (
             <button type="button" className="btn btn-sm" onClick={() => setPanel("diagnosis")}>Add diagnosis</button>
