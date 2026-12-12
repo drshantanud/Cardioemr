@@ -1392,7 +1392,7 @@ paths:
       x-roles: [clinician, research_coordinator, principal_investigator, nurse]
       parameters:
         - {name: include_retired, in: query, schema: {type: boolean, default: false},
-           description: Also list retired devices, to label older records}
+           description: "Also list retired devices, to label older records"}
       responses:
         '200':
           description: Devices in picker order
@@ -1632,6 +1632,114 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/ExportJob'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /protocols/{protocolId}/study-members:
+    parameters:
+      - {name: protocolId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/CentreId'}
+      - {$ref: '#/components/parameters/ActingRole'}
+    get:
+      tags: [Exports]
+      operationId: listStudyMembers
+      summary: Study team of a protocol; the chief investigator sees everyone, others see their own membership
+      description: >-
+        can_manage is true for the protocol's chief investigator acting as principal investigator. sites are the
+        participating centres, for naming centre_ids. Study membership with can_export is what lets a coordinator
+        or principal investigator request an export of the protocol.
+      x-roles: [clinician, research_coordinator, principal_investigator]
+      parameters:
+        - {name: include_revoked, in: query, schema: {type: boolean, default: false}}
+      responses:
+        '200':
+          description: Study team
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [can_manage, sites, items]
+                properties:
+                  can_manage: {type: boolean}
+                  sites:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        centre_id: {type: string, format: uuid}
+                        centre_name: {type: string}
+                        centre_code: {type: string}
+                  items: {type: array, items: {$ref: '#/components/schemas/StudyMember'}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Exports]
+      operationId: addStudyMember
+      summary: The chief investigator adds a member (not themselves, never as chief investigator)
+      description: >-
+        The person must hold an active role at a participating centre (see candidates). centre_ids limits the
+        membership to some participating centres; omit it for all. One active membership per person and study role
+        (409 MEMBERSHIP_EXISTS).
+      x-roles: [principal_investigator]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewMember'}}}
+      responses:
+        '201':
+          description: Added
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudyMember'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /protocols/{protocolId}/study-members/candidates:
+    parameters:
+      - {name: protocolId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/CentreId'}
+      - {$ref: '#/components/parameters/ActingRole'}
+    get:
+      tags: [Exports]
+      operationId: listStudyMemberCandidates
+      summary: People the chief investigator can add (an active role at a participating centre)
+      x-roles: [principal_investigator]
+      responses:
+        '200':
+          description: Candidates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id: {type: string, format: uuid}
+                        full_name: {type: string}
+                        email: {type: [string, 'null']}
+                        centre_names: {type: array, items: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /study-members/{membershipId}:
+    parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/CentreId'}
+      - {$ref: '#/components/parameters/ActingRole'}
+    patch:
+      tags: [Exports]
+      operationId: changeStudyMember
+      summary: The chief investigator gives or removes export rights, changes centres or end date, or revokes
+      description: >-
+        Revoked is final. Nobody changes their own membership or a chief investigator's (403); approved_by becomes
+        the acting user.
+      x-roles: [principal_investigator]
+      parameters: [{$ref: '#/components/parameters/IfMatch'}, {$ref: '#/components/parameters/ChangeReasonRequired'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MemberUpdate'}}}
+      responses:
+        '200':
+          description: Changed
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudyMember'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   securitySchemes:
     oidc:
@@ -1722,6 +1830,24 @@ components:
           schema: {$ref: '#/components/schemas/Problem'}
 
   schemas:
+    StudyMember:
+      type: object
+      properties:
+        membership_id: {type: string, format: uuid}
+        protocol_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        full_name: {type: [string, 'null']}
+        email: {type: [string, 'null']}
+        study_role: {type: string, enum: [chief_investigator, co_investigator, statistician, data_manager, adjudicator, monitor]}
+        can_export: {type: boolean}
+        centre_ids: {type: [array, 'null'], items: {type: string, format: uuid}, description: null for every participating centre}
+        valid_from: {type: string, format: date}
+        valid_to: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [active, revoked]}
+        approved_by: {type: string, format: uuid}
+        approved_by_name: {type: [string, 'null']}
+        in_force: {type: boolean, description: active and today within valid_from..valid_to}
+        row_version: {type: integer}
     NewConsent:
       additionalProperties: false
       properties:
@@ -2894,3 +3020,54 @@ components:
             missing_value_codes: {type: object}
             manifest: {type: [object, 'null'], description: 'What the file holds: tables and row counts, centres, de-identification rules'}
             row_version: {type: integer}
+    MemberUpdate:
+      additionalProperties: false
+      properties:
+        all_centres:
+          default: null
+          description: true sets the membership back to every participating centre
+          type: [boolean, 'null']
+        can_export:
+          default: null
+          type: [boolean, 'null']
+        centre_ids:
+          anyOf:
+          - items: {format: uuid, type: string}
+            maxItems: 200
+            minItems: 1
+            type: array
+          - {type: 'null'}
+          default: null
+        status:
+          anyOf:
+          - {const: revoked, type: string}
+          - {type: 'null'}
+          default: null
+        valid_to:
+          default: null
+          format: date
+          type: [string, 'null']
+      type: object
+    NewMember:
+      additionalProperties: false
+      properties:
+        can_export: {default: false, type: boolean}
+        centre_ids:
+          anyOf:
+          - items: {format: uuid, type: string}
+            maxItems: 200
+            minItems: 1
+            type: array
+          - {type: 'null'}
+          default: null
+          description: Empty for every participating centre
+        study_role:
+          enum: [co_investigator, statistician, data_manager, adjudicator, monitor]
+          type: string
+        user_id: {format: uuid, type: string}
+        valid_to:
+          default: null
+          format: date
+          type: [string, 'null']
+      required: [user_id, study_role]
+      type: object

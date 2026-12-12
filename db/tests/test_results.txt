@@ -224,4 +224,16 @@ PASS  all 18 endpoint definitions active
 PASS  the nine catalogue stents are verified
 PASS  no stent review note still asks for a check
 PASS  the three registry protocols active with an approval date
-Total: 201 passed, 0 failed (migrations 0001-0011, 2026-12-11)
+--- 26. Migration 0014: study team managed by the chief investigator
+PASS  PI A is chief investigator of CEMR-HF
+PASS  the chief investigator adds a member with export rights and sees the team
+PASS  nobody but an administrator appoints a chief investigator [42501: new row violates row-level security policy for table "study_memberships"]
+PASS  nobody adds themselves [42501: new row violates row-level security policy for table "study_memberships"]
+PASS  a chief investigator of one protocol cannot add to another [42501: new row violates row-level security policy for table "study_memberships"]
+PASS  centres must be participating sites [23514: every centre must be a participating site of the protocol]
+PASS  the study role is not changed in place [42501: permission denied for table study_memberships]
+PASS  export rights are withdrawn
+PASS  a revoked membership stays revoked [23514: this membership was revoked; add the person again instead]
+PASS  the chief investigator cannot change their own membership [42501: new row violates row-level security policy for table "study_memberships"]
+PASS  acting as another role is not acting as chief investigator
+Total: 212 passed, 0 failed (migrations 0001-0011 and 0014, 2026-12-12)

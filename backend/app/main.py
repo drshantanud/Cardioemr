@@ -9,7 +9,7 @@ from psycopg_pool import ConnectionPool
 from .auth import TokenVerifier
 from .config import Settings, get_settings
 from .errors import ErrorMap, install_handlers
-from .routers import (assessments, consents, consultations, enrolment, events, exports, hf_lipid, me, medications, patients, pci,
+from .routers import (assessments, consents, consultations, enrolment, events, exports, hf_lipid, me, medications, patients, pci, study_team,
                       protocols, reports)
 
 
@@ -42,6 +42,6 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
     app.state.settings = settings
     install_handlers(app)
     for r in (me.router, patients.router, consents.router, consultations.router, medications.router, protocols.router, enrolment.router, assessments.router, hf_lipid.router, pci.router, events.router,
-              reports.router, exports.router):
+              reports.router, exports.router, study_team.router):
         app.include_router(r, prefix="/api/v1")
     return app

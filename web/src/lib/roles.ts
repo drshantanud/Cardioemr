@@ -32,7 +32,7 @@ export type Capability =
   | "allergy.write" | "consent.record" | "consent.research" | "registry.screen" | "registry.enrol"
   | "registry.assess" | "registry.lock" | "registry.unlock" | "suggestion.read"
   | "pci.read" | "pci.write" | "event.read" | "event.report" | "event.correct" | "adjudication.read" | "adjudication.decide"
-  | "report.follow_up" | "report.missing_data" | "export.request" | "export.decide";
+  | "report.follow_up" | "report.missing_data" | "export.request" | "export.decide" | "study.team";
 
 const CAPABILITIES: Record<Capability, Role[]> = {
   "patients.read": FRONT_DESK,
@@ -67,6 +67,8 @@ const CAPABILITIES: Record<Capability, Role[]> = {
   // exports also need an active study membership with export rights (checked by the API)
   "export.request": ["research_coordinator", "principal_investigator"],
   "export.decide": ["principal_investigator"],
+  // members see their own access; only the chief investigator of a protocol changes its team (API + database)
+  "study.team": REGISTRY,
 };
 
 export function can(role: string | undefined, capability: Capability): boolean {
@@ -86,6 +88,7 @@ export const NAV: NavItem[] = [
   { href: "/data-quality", label: "Missing data", capability: "report.missing_data" },
   { href: "/adjudication", label: "Adjudication", capability: "adjudication.read" },
   { href: "/exports", label: "Exports", capability: "export.request" },
+  { href: "/study-team", label: "Study team", capability: "study.team" },
 ];
 
 export function navFor(role: string | undefined): NavItem[] {

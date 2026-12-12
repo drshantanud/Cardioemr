@@ -782,3 +782,29 @@ export interface DictionaryItem {
   visit_code: string;
   requirement: string;
 }
+
+export type StudyRole = "chief_investigator" | "co_investigator" | "statistician" | "data_manager" | "adjudicator" | "monitor";
+
+export interface StudyMember {
+  membership_id: string;
+  protocol_id: string;
+  user_id: string;
+  full_name: string | null;
+  email: string | null;
+  study_role: StudyRole;
+  can_export: boolean;
+  centre_ids: string[] | null;
+  valid_from: string;
+  valid_to: string | null;
+  status: "active" | "revoked";
+  approved_by: string | null;
+  approved_by_name: string | null;
+  in_force: boolean;
+  row_version: number;
+}
+
+export interface StudySite { centre_id: string; centre_name: string; centre_code: string }
+
+export interface StudyTeam { can_manage: boolean; sites: StudySite[]; items: StudyMember[] }
+
+export interface StudyCandidate { user_id: string; full_name: string; email: string | null; centre_names: string[] }
