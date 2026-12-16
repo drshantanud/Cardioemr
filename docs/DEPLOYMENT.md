@@ -15,12 +15,12 @@ go-live checklist is ticked.
 
 ## Decisions you need to make
 
-These are open. Each has a recommendation; the rest of the guide is written as if you accept it.
+These are open unless marked decided. Each has a recommendation; the rest of the guide is written as if you accept it.
 
 | # | Decision | Recommendation | Why it matters |
 |---|---|---|---|
 | D1 | **Where to host** | Amazon Web Services (AWS), Mumbai region (`ap-south-1`), with backup copies in Hyderabad (`ap-south-2`) | Keeps all patient data in India. One provider gives you the database, sign-in, the key store and backups in the same region. Azure (Central India, Pune) and Google Cloud (Mumbai, Delhi) also work; the steps change but not the shape. If a government hospital joins, ask whether it needs a MeitY-empanelled cloud. |
-| D2 | **Sign-in provider** (who checks passwords and two-factor codes) | **Amazon Cognito, Mumbai region** | Managed service, user data stays in India, built-in two-factor (authenticator app), no server to look after, low cost at clinic scale. **Needs a small code change first** (see "Known gaps"). See the comparison below. |
+| D2 | **Sign-in provider** (who checks passwords and two-factor codes) | **Decided (16 Dec 2026): Amazon Cognito, Mumbai region** | Managed service, user data stays in India, built-in two-factor (authenticator app), no server to look after, low cost at clinic scale. The code support is PR #17. See the comparison below. |
 | D3 | **Session idle timeout** (how long an unattended screen stays signed in) | **15 minutes idle** on shared clinic computers, and a fresh sign-in at least every **12 hours** | Clinic and ward computers are shared. **The app does not lock on idle yet**; this needs a small web change before go-live (see "Known gaps"). |
 | D4 | **Who runs it day to day** | An IT person or agency on a small monthly retainer, with you as the owner of the cloud account | Someone must apply updates, watch alerts and test restores. The cloud account itself should be in your (or your organisation's) name, with two-factor on the root login. |
 | D5 | **Web address** | A subdomain you own, for example `emr.yourclinic.in` | Needed for HTTPS and for the sign-in provider's redirect address. |
@@ -34,10 +34,10 @@ These are open. Each has a recommendation; the rest of the guide is written as i
 | Data stays in India | Yes, if the user pool is created in `ap-south-1` | Yes, wherever you run it | Not on standard plans (no India region for public-cloud tenants); only an expensive private-cloud deployment can be placed in Mumbai |
 | Who maintains it | AWS | You: another server, database, upgrades and security patches | Auth0 |
 | Two-factor | Authenticator app (TOTP); SMS costs extra | Authenticator app, WebAuthn/passkeys | Authenticator app, passkeys, SMS |
-| Works with CardioEMR today | **After a small API change**: Cognito access tokens carry no `aud` claim (they carry `client_id`), and the API currently insists on `aud` | Yes, with an "audience" mapper on the client | Yes, with `NEXT_PUBLIC_OIDC_AUDIENCE` set |
+| Works with CardioEMR today | Yes, once PR #17 is merged: Cognito access tokens carry no `aud` claim, so the API checks `client_id` instead (`CEMR_OIDC_CLIENT_ID`) | Yes, with an "audience" mapper on the client | Yes, with `NEXT_PUBLIC_OIDC_AUDIENCE` set |
 | Cost | Low at clinic scale | Server cost plus admin time | Per-user subscription |
 
-**Recommendation: Cognito in Mumbai.** For a small team without a dedicated security engineer, a managed
+**Chosen: Cognito in Mumbai.** For a small team without a dedicated security engineer, a managed
 provider that keeps data in India is the safest choice. Keycloak is the right choice only if you already have
 someone who runs Keycloak. Avoid Auth0 unless you are prepared to pay for its private cloud.
 
@@ -217,8 +217,8 @@ One small virtual machine runs the web app, the API and the HTTPS proxy.
    ```
    CEMR_DATABASE_URL=postgresql://cardioemr_api:<password>@<rds endpoint>:5432/cardioemr?sslmode=verify-full&sslrootcert=/etc/cardioemr/global-bundle.pem
    CEMR_OIDC_ISSUER=<issuer URL from step 7>
-   CEMR_OIDC_AUDIENCE=cardioemr-api
    CEMR_OIDC_JWKS_URL=<issuer URL>/.well-known/jwks.json
+   CEMR_OIDC_CLIENT_ID=<app client id from step 7>   # Cognito; for Keycloak or Auth0 set CEMR_OIDC_AUDIENCE=cardioemr-api instead
    CEMR_DB_POOL_MAX=10
    CEMR_EXPORT_DIR=/var/lib/cardioemr/exports
    CEMR_EXPORT_URL_KEY=<from cemr/export-url-key>
@@ -255,6 +255,7 @@ One small virtual machine runs the web app, the API and the HTTPS proxy.
      NEXT_PUBLIC_OIDC_AUTHORITY=<issuer URL from step 7> \
      NEXT_PUBLIC_OIDC_CLIENT_ID=<app client id from step 7> \
      NEXT_PUBLIC_OIDC_SCOPE="openid profile email" \
+     NEXT_PUBLIC_OIDC_LOGOUT_URL=https://<hosted sign-in domain>/logout \
      CEMR_API_URL=http://127.0.0.1:8000 \
      npm run build
    ```
@@ -284,8 +285,7 @@ One small virtual machine runs the web app, the API and the HTTPS proxy.
 
 ## Step 7: Sign-in provider (Amazon Cognito, Mumbai)
 
-> Before this step, the API change for Cognito tokens must be merged (see "Known gaps"). With Keycloak or
-> Auth0, skip that change and use the notes at the end of this step.
+> PR #17 (Cognito token support and sign-out) must be merged before this step.
 
 1. In Cognito (region `ap-south-1`) create a **user pool**:
    - Sign-in with **email**. **Turn off self sign-up**: only an administrator creates accounts.
@@ -302,8 +302,8 @@ One small virtual machine runs the web app, the API and the HTTPS proxy.
 4. Values to copy into steps 6 and 8:
    - Issuer: `https://cognito-idp.ap-south-1.amazonaws.com/<user pool id>`
    - JWKS URL: issuer + `/.well-known/jwks.json`
-   - App client id: goes into `NEXT_PUBLIC_OIDC_CLIENT_ID` (and, with the Cognito change, the API setting that
-     replaces the audience check).
+   - App client id: goes into `NEXT_PUBLIC_OIDC_CLIENT_ID` (web) and `CEMR_OIDC_CLIENT_ID` (API).
+   - Logout URL: your hosted sign-in domain + `/logout`, into `NEXT_PUBLIC_OIDC_LOGOUT_URL`.
 
 With **Keycloak**: create a realm, a public client with PKCE and the same redirect URLs, require OTP, and add
 an "Audience" mapper that puts `cardioemr-api` into access tokens. With **Auth0**: create an API with
@@ -424,8 +424,7 @@ decided.
 
 | Gap | Effect | Fix |
 |---|---|---|
-| API requires `aud` in access tokens | Cognito tokens are refused (Keycloak and Auth0 are fine) | Let the API accept Cognito's `client_id` claim in place of `aud` when configured for Cognito |
-| Cognito sign-out | Cognito's discovery document has no standard sign-out endpoint, so "Sign out" clears the app but may leave the Cognito session open | Call Cognito's `/logout` endpoint on sign-out |
+| Cognito tokens and sign-out | Without it, Cognito sign-ins are refused and sign-out leaves the Cognito session open | PR #17 (open) |
 | No idle timeout in the web app | An unattended screen stays signed in while the tab is open (tokens are kept only for the tab; closing it does sign out) | Lock after the chosen idle time (D3) and require a fresh sign-in |
 | No migration tracker | Someone must remember which migrations were applied | A small script that records applied files in a table and applies only new ones |
 | No administration screen | Centres, staff and roles are added by SQL (step 8) | A centre-admin page, when the number of staff makes SQL tedious |
@@ -437,9 +436,8 @@ decided.
 ## Go-live checklist
 
 **Decisions**
-- [ ] D1 to D7 decided and written down.
-- [ ] Open pull requests (#13, #14, #15) merged; the "Known gaps" fixes for your sign-in provider and idle
-      timeout merged.
+- [ ] D1 to D7 decided and written down (D2 done: Cognito Mumbai).
+- [ ] Open pull requests (#13, #14, #15, #17) merged; the idle timeout fix merged.
 - [ ] Clinical sign-off of drug, stent and endpoint catalogues confirmed.
 - [ ] Ethics approval for each registry at each centre; consent forms and privacy notice reviewed under the
       DPDP Rules.
