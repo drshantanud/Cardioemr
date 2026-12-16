@@ -26,6 +26,7 @@ Running the API needs:
 |---|---|
 | `CEMR_DATABASE_URL` | Connection as the `cardioemr_api` login role (never a superuser or table owner) |
 | `CEMR_OIDC_ISSUER`, `CEMR_OIDC_AUDIENCE`, `CEMR_OIDC_JWKS_URL` | Identity provider that signs access tokens |
+| `CEMR_OIDC_CLIENT_ID` | Amazon Cognito only: the app client id. Cognito access tokens carry no `aud`, so with this set the API accepts only access tokens (`token_use: access`) whose `client_id` is this client, and ignores `CEMR_OIDC_AUDIENCE` |
 
 ```bash
 uvicorn app.main:create_app --factory

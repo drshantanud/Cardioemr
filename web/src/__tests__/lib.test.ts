@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyValues, toBody, validate } from "@/components/PatientForm";
 import { ApiError, buildHeaders, buildUrl } from "@/lib/api";
-import { safeReturnTo } from "@/lib/auth";
+import { cognitoLogoutUrl, safeReturnTo } from "@/lib/auth";
 import { ageSex, formatDate, formatDob, formatMobile } from "@/lib/format";
 import { can, homeFor, navFor } from "@/lib/roles";
 import { isValidSelection, onlyChoice } from "@/lib/selection";
@@ -96,5 +96,14 @@ describe("patient form", () => {
     expect(body).toMatchObject({ first_name: "Anita", sex: "female", age_years: 62, mobile: "9822012345",
       abha_number: "12345678901234", last_name: null });
     expect(body).not.toHaveProperty("date_of_birth");
+  });
+});
+
+describe("cognitoLogoutUrl", () => {
+  it("adds the client id and the signed-out return address", () => {
+    const u = new URL(cognitoLogoutUrl("https://login.example.in/logout", "abc123", "https://emr.example.in"));
+    expect(u.origin + u.pathname).toBe("https://login.example.in/logout");
+    expect(u.searchParams.get("client_id")).toBe("abc123");
+    expect(u.searchParams.get("logout_uri")).toBe("https://emr.example.in/signed-out");
   });
 });

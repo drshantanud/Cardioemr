@@ -11,6 +11,8 @@ class Settings:
     oidc_issuer: str = field(default_factory=lambda: os.environ.get("CEMR_OIDC_ISSUER", ""))
     oidc_audience: str = field(default_factory=lambda: os.environ.get("CEMR_OIDC_AUDIENCE", "cardioemr-api"))
     oidc_jwks_url: str = field(default_factory=lambda: os.environ.get("CEMR_OIDC_JWKS_URL", ""))
+    # Amazon Cognito: access tokens have no `aud`; set this to the app client id instead.
+    oidc_client_id: str = field(default_factory=lambda: os.environ.get("CEMR_OIDC_CLIENT_ID", ""))
     auth_provider: str = field(default_factory=lambda: os.environ.get("CEMR_AUTH_PROVIDER", "oidc"))
     pool_min: int = field(default_factory=lambda: int(os.environ.get("CEMR_DB_POOL_MIN", "1")))
     pool_max: int = field(default_factory=lambda: int(os.environ.get("CEMR_DB_POOL_MAX", "10")))

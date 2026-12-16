@@ -6,6 +6,10 @@ export const oidcConfig = {
   scope: process.env.NEXT_PUBLIC_OIDC_SCOPE ?? "openid profile email",
   // Some providers (e.g. Auth0) need the API audience on the authorise request.
   audience: process.env.NEXT_PUBLIC_OIDC_AUDIENCE ?? "",
+  // Amazon Cognito publishes no standard end-session endpoint: set its hosted
+  // sign-in domain's logout URL (https://<domain>/logout) so signing out also
+  // ends the Cognito session.
+  logoutUrl: process.env.NEXT_PUBLIC_OIDC_LOGOUT_URL ?? "",
 };
 
 export const API_BASE = "/api/v1";

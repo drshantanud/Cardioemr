@@ -44,6 +44,7 @@ Mumbai). `dev/dev-idp.mjs` is a password-less sign-in server **for development a
 | `NEXT_PUBLIC_OIDC_CLIENT_ID` | Public client registered for the app (redirect `https://<host>/auth/callback`) |
 | `NEXT_PUBLIC_OIDC_SCOPE` | Default `openid profile email` (add `offline_access` for refresh tokens) |
 | `NEXT_PUBLIC_OIDC_AUDIENCE` | Only for providers that need an audience parameter |
+| `NEXT_PUBLIC_OIDC_LOGOUT_URL` | Amazon Cognito only: `https://<hosted sign-in domain>/logout`, so signing out also ends the Cognito session (list `https://<host>/signed-out` as the app client's sign-out URL) |
 | `CEMR_API_URL` | Backend base URL for the `/api/v1` pass-through (default `http://localhost:8000`) |
 
 ## Checks
