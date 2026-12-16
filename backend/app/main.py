@@ -33,7 +33,7 @@ def create_app(settings: Settings | None = None, verifier: TokenVerifier | None 
         app.state.pool = pool
         app.state.error_map = load_error_map(pool)
         app.state.verifier = verifier or TokenVerifier(settings.oidc_issuer, settings.oidc_audience,
-                                                       settings.oidc_jwks_url)
+                                                       settings.oidc_jwks_url, client_id=settings.oidc_client_id)
         yield
         pool.close()
 

@@ -44,11 +44,24 @@ export async function signOut(): Promise<void> {
   const um = userManager();
   const user = await um.getUser();
   await um.removeUser();
+  if (oidcConfig.logoutUrl) {
+    window.location.assign(cognitoLogoutUrl(oidcConfig.logoutUrl, oidcConfig.clientId, window.location.origin));
+    return;
+  }
   try {
     await um.signoutRedirect({ id_token_hint: user?.id_token });
   } catch {
     window.location.assign("/signed-out");   // provider without an end-session endpoint
   }
+}
+
+/** Cognito's logout endpoint: ends its session, then returns to /signed-out
+ *  (which must be listed as a sign-out URL on the app client). */
+export function cognitoLogoutUrl(logoutUrl: string, clientId: string, origin: string): string {
+  const url = new URL(logoutUrl);
+  url.searchParams.set("client_id", clientId);
+  url.searchParams.set("logout_uri", `${origin}/signed-out`);
+  return url.toString();
 }
 
 /** Only same-origin paths, so a crafted link cannot bounce the user elsewhere. */
